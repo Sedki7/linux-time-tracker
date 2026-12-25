@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Time Tracker
+GenericName=App Usage Tracker
+Comment=See how long you spend in each app
+Exec=@LAUNCHER@ gui
+Icon=io.github.sedki7.LinuxTimeTracker
+Terminal=false
+Categories=Utility;GTK;
+Keywords=time;usage;screen time;productivity;tracker;
+StartupWMClass=io.github.sedki7.LinuxTimeTracker
+StartupNotify=true

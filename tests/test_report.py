@@ -1,0 +1,72 @@
+from datetime import date, datetime, timedelta
+
+from linux_time_tracker.db import Session, Store
+from linux_time_tracker.report import (
+    app_totals,
+    daily_seconds,
+    day_bounds,
+    format_duration,
+    totals_for_day,
+    totals_for_days,
+    week_days,
+)
+
+
+def ts(day, hour, minute=0):
+    return datetime(day.year, day.month, day.day, hour, minute).astimezone().timestamp()
+
+
+D = date(2026, 12, 23)
+
+
+def test_app_totals_sorted_and_summed():
+    sessions = [
+        Session("a", "Alpha", 0, 100),
+        Session("b", "Beta", 100, 400),
+        Session("a", "Alpha", 400, 500),
+    ]
+    totals = app_totals(sessions, 0, 1000)
+    assert [(t.app_id, t.seconds) for t in totals] == [("b", 300), ("a", 200)]
+
+
+def test_latest_name_wins():
+    sessions = [Session("a", "Old name", 0, 10), Session("a", "New name", 20, 30)]
+    assert app_totals(sessions, 0, 100)[0].app_name == "New name"
+
+
+def test_session_across_midnight_is_split_between_days():
+    store = Store(":memory:")
+    store.add_sessions([Session("a", "Alpha", ts(D, 23, 30), ts(D + timedelta(days=1), 0, 45))])
+    assert totals_for_day(store, D)[0].seconds == 30 * 60
+    assert totals_for_day(store, D + timedelta(days=1))[0].seconds == 45 * 60
+    per_day = daily_seconds(store, [D, D + timedelta(days=1)])
+    assert per_day == {D: 1800, D + timedelta(days=1): 2700}
+
+
+def test_totals_for_days_covers_whole_range():
+    store = Store(":memory:")
+    store.add_sessions([
+        Session("a", "Alpha", ts(D, 9), ts(D, 10)),
+        Session("a", "Alpha", ts(D + timedelta(days=2), 9), ts(D + timedelta(days=2), 9, 30)),
+        Session("b", "Beta", ts(D + timedelta(days=9), 9), ts(D + timedelta(days=9), 10)),
+    ])
+    totals = totals_for_days(store, [D + timedelta(days=i) for i in range(3)])
+    assert [(t.app_id, t.seconds) for t in totals] == [("a", 5400)]
+
+
+def test_week_days_starts_on_monday():
+    days = week_days(date(2026, 12, 25))  # a Friday
+    assert days[0] == date(2026, 12, 21) and days[-1] == date(2026, 12, 27)
+    assert len(days) == 7
+
+
+def test_day_bounds_are_local_midnights():
+    t0, t1 = day_bounds(D)
+    assert datetime.fromtimestamp(t0).hour == 0
+    assert datetime.fromtimestamp(t1).date() == D + timedelta(days=1)
+
+
+def test_format_duration():
+    assert format_duration(42) == "42s"
+    assert format_duration(60 * 12 + 10) == "12m"
+    assert format_duration(3600 * 2 + 60 * 5) == "2h 05m"

@@ -1,0 +1,8 @@
+{
+  "uuid": "linux-time-tracker@sedki7.github.io",
+  "name": "Linux Time Tracker",
+  "description": "Lets the Linux Time Tracker app see which application has focus on GNOME Wayland. It only answers the tracker's D-Bus question and stores nothing itself.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/Sedki7/linux-time-tracker",
+  "version": 1
+}
