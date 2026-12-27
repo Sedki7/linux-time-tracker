@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS limits (
+    app_id   TEXT PRIMARY KEY,
+    app_name TEXT NOT NULL,
+    seconds  REAL NOT NULL
+);
 """
 
 
@@ -36,6 +41,7 @@ class Session:
     app_name: str
     start: float
     end: float
+    site: Optional[str] = None  # website (host name) when the app is a browser
 
     @property
     def duration(self) -> float:
@@ -54,6 +60,10 @@ class Store:
         if self.path != ":memory:":
             self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.executescript(SCHEMA)
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(sessions)")}
+        if "site" not in columns:  # databases from version 0.1
+            self._conn.execute("ALTER TABLE sessions ADD COLUMN site TEXT")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_site ON sessions(site)")
         self._conn.commit()
 
     def close(self) -> None:
@@ -61,11 +71,12 @@ class Store:
             self._conn.close()
 
     # --- sessions -----------------------------------------------------
-    def start_session(self, app_id: str, app_name: str, start: float) -> int:
+    def start_session(self, app_id: str, app_name: str, start: float,
+                      site: Optional[str] = None) -> int:
         with self._lock:
             cur = self._conn.execute(
-                "INSERT INTO sessions(app_id, app_name, start, end) VALUES (?, ?, ?, ?)",
-                (app_id, app_name, start, start),
+                "INSERT INTO sessions(app_id, app_name, start, end, site) VALUES (?, ?, ?, ?, ?)",
+                (app_id, app_name, start, start, site),
             )
             self._conn.commit()
             return int(cur.lastrowid)
@@ -84,7 +95,7 @@ class Store:
         """All sessions that overlap the interval [t0, t1)."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT app_id, app_name, start, end FROM sessions "
+                "SELECT app_id, app_name, start, end, site FROM sessions "
                 "WHERE start < ? AND end > ? ORDER BY start",
                 (t1, t0),
             ).fetchall()
@@ -93,8 +104,8 @@ class Store:
     def add_sessions(self, sessions: Iterable[Session]) -> None:
         with self._lock:
             self._conn.executemany(
-                "INSERT INTO sessions(app_id, app_name, start, end) VALUES (?, ?, ?, ?)",
-                [(s.app_id, s.app_name, s.start, s.end) for s in sessions],
+                "INSERT INTO sessions(app_id, app_name, start, end, site) VALUES (?, ?, ?, ?, ?)",
+                [(s.app_id, s.app_name, s.start, s.end, s.site) for s in sessions],
             )
             self._conn.commit()
 
@@ -102,6 +113,48 @@ class Store:
         with self._lock:
             row = self._conn.execute("SELECT MIN(start) FROM sessions").fetchone()
         return row[0] if row and row[0] is not None else None
+
+    def app_seconds_between(self, app_id: str, t0: float, t1: float) -> float:
+        """Seconds that ``app_id`` had focus inside [t0, t1)."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COALESCE(SUM(MIN(end, ?) - MAX(start, ?)), 0) FROM sessions "
+                "WHERE app_id = ? AND start < ? AND end > ?",
+                (t1, t0, app_id, t1, t0),
+            ).fetchone()
+        return float(row[0] or 0)
+
+    # --- daily limits ---------------------------------------------------
+    def set_limit(self, app_id: str, app_name: str, seconds: float) -> None:
+        with self._lock:
+            self._conn.execute(
+                "INSERT INTO limits(app_id, app_name, seconds) VALUES (?, ?, ?) "
+                "ON CONFLICT(app_id) DO UPDATE SET app_name = excluded.app_name, "
+                "seconds = excluded.seconds",
+                (app_id, app_name, seconds),
+            )
+            self._conn.commit()
+
+    def remove_limit(self, app_id: str) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM limits WHERE app_id = ?", (app_id,))
+            self._conn.commit()
+
+    def limits(self) -> dict[str, tuple[str, float]]:
+        """app_id -> (app_name, seconds per day)."""
+        with self._lock:
+            rows = self._conn.execute("SELECT app_id, app_name, seconds FROM limits").fetchall()
+        return {app_id: (name, secs) for app_id, name, secs in rows}
+
+    def known_apps(self, since: float) -> list[tuple[str, str]]:
+        """(app_id, latest name) of every app used since ``since``, most used first."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT app_id, app_name, SUM(end - start) AS total, MAX(start) FROM sessions "
+                "WHERE end > ? GROUP BY app_id ORDER BY total DESC",
+                (since,),
+            ).fetchall()
+        return [(r[0], r[1]) for r in rows]
 
     # --- key/value metadata (tracker status, pause flag) ---------------
     def set_meta(self, key: str, value: str) -> None:

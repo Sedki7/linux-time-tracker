@@ -11,9 +11,13 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from . import paths
+from dataclasses import replace
+from datetime import date
+
+from . import browsers, limits, paths
 from .backends import Backend, detect_backend
 from .db import Store
+from .report import day_bounds
 from .tracker import DEFAULT_IDLE_THRESHOLD, Observation, Tracker
 
 log = logging.getLogger("linux-time-tracker")
@@ -58,7 +62,8 @@ def is_running(path: Optional[Path] = None) -> bool:
 
 class Daemon:
     def __init__(self, store: Store, interval: float = DEFAULT_INTERVAL,
-                 idle_threshold: float = DEFAULT_IDLE_THRESHOLD, backend: Optional[Backend] = None):
+                 idle_threshold: float = DEFAULT_IDLE_THRESHOLD, backend: Optional[Backend] = None,
+                 notifier=limits.notify, site_lookup=browsers.site_for_app):
         self.store = store
         self.interval = interval
         self.tracker = Tracker(store, idle_threshold=idle_threshold, max_gap=max(30.0, interval * 4))
@@ -66,6 +71,8 @@ class Daemon:
         self._fixed_backend = backend is not None
         self._failures = 0
         self._stop = threading.Event()
+        self.notifier = notifier
+        self.site_lookup = site_lookup
 
     def stop(self, *_args) -> None:
         self._stop.set()
@@ -107,9 +114,36 @@ class Daemon:
                 if self._failures >= REDETECT_AFTER_FAILURES and not self._fixed_backend:
                     self.backend = None
                     self._failures = 0
+        if obs.sample is not None and self.site_lookup is not None:
+            try:
+                site = self.site_lookup(obs.sample.app_id, obs.sample.app_name)
+            except Exception:  # a broken state file must never stop tracking
+                site = None
+            if site:
+                obs = replace(obs, sample=replace(obs.sample, site=site))
         self.tracker.tick(now, obs)
         current = self.tracker.current
         self.store.set_meta("current_app", current.app_name if current else "")
+        self.store.set_meta("current_site", (current.site or "") if current else "")
+        if current is not None:
+            self.check_limit(now, current.app_id, current.app_name)
+
+    def check_limit(self, now: float, app_id: str, app_name: str) -> None:
+        limit = self.store.limits().get(app_id)
+        if limit is None:
+            return
+        today = date.fromtimestamp(now)
+        t0, t1 = day_bounds(today)
+        used = self.store.app_seconds_between(app_id, t0, t1)
+        key = f"limit:{today.isoformat()}:{app_id}"
+        saved = (self.store.get_meta(key) or "").split("|")
+        last_stage = saved[0] or None if saved else None
+        last_sent = float(saved[1]) if len(saved) > 1 and saved[1] else 0.0
+        reminder = limits.next_reminder(app_name, used, limit[1], last_stage, last_sent, now)
+        if reminder is None:
+            return
+        self.notifier(reminder.title, reminder.body, reminder.stage != "warn")
+        self.store.set_meta(key, f"{reminder.stage}|{now}")
 
     def run(self) -> None:
         while not self._stop.is_set():

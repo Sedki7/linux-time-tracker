@@ -77,6 +77,48 @@ def daily_seconds(store: Store, days: list[date]) -> dict[date, float]:
     return out
 
 
+@dataclass(frozen=True)
+class SiteTotal:
+    site: str
+    seconds: float
+
+
+@dataclass(frozen=True)
+class BrowserSites:
+    app_id: str
+    app_name: str
+    seconds: float  # time on websites in this browser
+    sites: list[SiteTotal]
+
+
+def site_totals(sessions: Iterable[Session], t0: float, t1: float) -> list[BrowserSites]:
+    """Time per website inside [t0, t1), grouped by browser, busiest first."""
+    per: dict[str, dict[str, float]] = {}
+    names: dict[str, tuple[float, str]] = {}
+    for s in sessions:
+        if not s.site:
+            continue
+        part = clip(s, t0, t1)
+        if part <= 0:
+            continue
+        per.setdefault(s.app_id, {})
+        per[s.app_id][s.site] = per[s.app_id].get(s.site, 0.0) + part
+        if s.app_id not in names or s.start >= names[s.app_id][0]:
+            names[s.app_id] = (s.start, s.app_name)
+    out = []
+    for app_id, sites in per.items():
+        items = sorted((SiteTotal(k, v) for k, v in sites.items()), key=lambda x: (-x.seconds, x.site))
+        out.append(BrowserSites(app_id, names[app_id][1], sum(sites.values()), items))
+    out.sort(key=lambda b: -b.seconds)
+    return out
+
+
+def sites_for_days(store: Store, days: list[date]) -> list[BrowserSites]:
+    t0, _ = day_bounds(min(days))
+    _, t1 = day_bounds(max(days))
+    return site_totals(store.sessions_between(t0, t1), t0, t1)
+
+
 def format_duration(seconds: float) -> str:
     seconds = int(round(seconds))
     if seconds < 60:

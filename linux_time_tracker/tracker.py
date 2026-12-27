@@ -21,6 +21,11 @@ class Sample:
 
     app_id: str
     app_name: str
+    site: Optional[str] = None  # website host name when the app is a browser
+
+    @property
+    def key(self) -> tuple[str, Optional[str]]:
+        return (self.app_id, self.site)
 
 
 @dataclass(frozen=True)
@@ -73,14 +78,14 @@ class Tracker:
         assert sample is not None
         contiguous = cur is not None and 0 <= now - cur.end <= self.max_gap
 
-        if cur is not None and contiguous and cur.sample.app_id == sample.app_id:
+        if cur is not None and contiguous and cur.sample.key == sample.key:
             self._set_end(now)
             return
 
         # Focus moved to another app, or the previous session went stale.
         start = cur.end if (cur is not None and contiguous) else now
         self._close()
-        session_id = self.store.start_session(sample.app_id, sample.app_name, start)
+        session_id = self.store.start_session(sample.app_id, sample.app_name, start, sample.site)
         self._open = _Open(session_id, sample, start, start)
         if now > start:
             self._set_end(now)

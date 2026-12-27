@@ -90,3 +90,15 @@ def test_close_keeps_finished_session():
     t.tick(5, Observation(CODE))
     t.close()
     assert spans(store) == [("code.desktop", 0, 5)]
+
+
+def test_changing_tab_site_starts_new_session_in_same_app():
+    store, t = make()
+    gh = Sample("firefox.desktop", "Firefox", "github.com")
+    yt = Sample("firefox.desktop", "Firefox", "youtube.com")
+    for now in (0, 5, 10):
+        t.tick(now, Observation(gh))
+    for now in (15, 20):
+        t.tick(now, Observation(yt))
+    rows = [(s.site, s.start, s.end) for s in store.sessions_between(0, 100)]
+    assert rows == [("github.com", 0, 10), ("youtube.com", 10, 20)]

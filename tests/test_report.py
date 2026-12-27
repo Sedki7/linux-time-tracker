@@ -70,3 +70,34 @@ def test_format_duration():
     assert format_duration(42) == "42s"
     assert format_duration(60 * 12 + 10) == "12m"
     assert format_duration(3600 * 2 + 60 * 5) == "2h 05m"
+
+
+def test_site_totals_group_by_browser():
+    from linux_time_tracker.report import site_totals
+
+    sessions = [
+        Session("ff", "Firefox", 0, 100, "github.com"),
+        Session("ff", "Firefox", 100, 160, "youtube.com"),
+        Session("ff", "Firefox", 160, 200, "github.com"),
+        Session("ff", "Firefox", 200, 260, None),  # new tab page: not a website
+        Session("gc", "Google Chrome", 0, 30, "figma.com"),
+        Session("code", "Code", 0, 500, None),
+    ]
+    groups = site_totals(sessions, 0, 1000)
+    assert [g.app_id for g in groups] == ["ff", "gc"]
+    assert groups[0].seconds == 200
+    assert [(x.site, x.seconds) for x in groups[0].sites] == [("github.com", 140), ("youtube.com", 60)]
+
+
+def test_old_database_gets_site_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.executescript("CREATE TABLE sessions (id INTEGER PRIMARY KEY, app_id TEXT NOT NULL, "
+                       "app_name TEXT NOT NULL, start REAL NOT NULL, end REAL NOT NULL);"
+                       "INSERT INTO sessions(app_id, app_name, start, end) VALUES ('a', 'A', 0, 10);")
+    conn.commit()
+    conn.close()
+    store = Store(path)
+    assert store.sessions_between(0, 100) == [Session("a", "A", 0, 10, None)]

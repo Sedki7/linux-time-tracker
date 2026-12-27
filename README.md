@@ -18,6 +18,11 @@ Everything stays on your computer in a local SQLite file.
   GNOME's light or dark style
 - Time per app for today, any past day, or a whole week, with a bar per day and one bar that
   shows how the time was split between apps
+- **Time per website, for each browser** (Firefox, Chrome, Brave, Edge, Chromium, Vivaldi) with a
+  small browser extension. See [Websites](#websites)
+- **Daily time limits per app**: click an app to set one. You get a reminder 5 minutes before the
+  limit, another when you reach it, and one every 10 minutes while you keep going. See
+  [Daily limits](#daily-limits)
 - Works on **GNOME (Wayland and X11)**, **any X11 desktop**, **Sway** and **Hyprland**
 - **Idle detection**: after 5 minutes without keyboard or mouse input, time stops counting,
   and the idle minutes are taken back off the app
@@ -25,7 +30,8 @@ Everything stays on your computer in a local SQLite file.
 - **Start at login** from the menu, plus **Pause tracking** when you want a break from it
 - App names and icons come from your installed `.desktop` files (Snap and Flatpak included)
 - A command line report, with JSON output for your own scripts
-- Only app names and times are stored: no window titles, no screenshots, no network access
+- Only app names, website names and times are stored: no window titles, page addresses or
+  screenshots, and nothing is sent anywhere
 
 ## Install
 
@@ -65,7 +71,8 @@ On Fedora, install `python3-gobject gtk4 xprop` instead of the apt packages.
 | `linux-time-tracker` | Open the dashboard (it starts the tracker if it isn't running) |
 | `linux-time-tracker report` | Today's time per app in the terminal |
 | `linux-time-tracker report --yesterday` / `--date 2026-12-24` | Another day |
-| `linux-time-tracker report --week --json` | The whole week as JSON |
+| `linux-time-tracker report --week --json` | The whole week as JSON, websites and limits included |
+| `linux-time-tracker limit set discord 30m` | Set a daily limit (also `limit list`, `limit remove`) |
 | `linux-time-tracker status` | Which backend works here, and what has focus right now |
 | `linux-time-tracker pause` / `resume` | Pause or resume tracking |
 | `linux-time-tracker autostart enable` / `disable` | Start the tracker at login, or stop doing so |
@@ -79,6 +86,62 @@ button when it's paused. The menu has **Pause tracking** and **Start tracking at
 To force light or dark mode, start it with `LINUX_TIME_TRACKER_THEME=dark` (or `light`).
 
 Your history lives in `~/.local/share/linux-time-tracker/usage.db`.
+
+## Websites
+
+<p align="center"><img src="docs/screenshot-websites.png" width="340" alt="Websites card: time per site, grouped by browser"></p>
+
+The app can't see inside a browser on its own, so a small extension tells it which site the active
+tab is on. It only shares the site's name (like `github.com`), never the full address or the page
+title, and only with the tracker on your computer. Private and incognito windows are never reported.
+
+`install.sh` copies the extension to `~/.local/share/linux-time-tracker/browser-extension` and
+registers the tracker with every browser that has a profile on your computer. If you install a
+browser later, open it once and run `./install.sh` again. Then add the extension:
+
+**Chrome, Brave, Edge, Chromium, Vivaldi**
+
+1. Open the extensions page (`chrome://extensions`, `brave://extensions`, `edge://extensions`).
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick `~/.local/share/linux-time-tracker/browser-extension`
+   (press Ctrl+H in the file picker to see the hidden `.local` folder).
+
+**Firefox**
+
+Firefox only keeps extensions signed by Mozilla after a restart. To try it now, open
+`about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json`
+in that folder; it stays until you close Firefox. To keep it for good, either sign it for yourself
+on [addons.mozilla.org](https://addons.mozilla.org/developers/) as an unlisted add-on (free, and it
+isn't published), or use Firefox Developer Edition or Nightly with `xpinstall.signatures.required`
+set to `false` in `about:config`.
+
+The dashboard shows a **Websites** card under your apps, one group per browser. In the terminal,
+`linux-time-tracker report` lists them too. Time on a browser's own pages (new tab, settings)
+counts for the browser but not for any website.
+
+Chromium installed as a Snap, and browsers installed as Flatpaks, don't allow extensions to talk to
+other programs, so websites aren't tracked there.
+
+## Daily limits
+
+<p align="center"><img src="docs/screenshot-limits.png" width="340" alt="Day view with a limit: Discord shown 22 minutes over its 30 minute limit"></p>
+
+Click any app in the list to set its daily limit, or to remove it. The app's bar then fills up
+towards the limit, and the line under its time says how much of the limit you've used, or how far
+over it you are. Limits reset at midnight.
+
+The tracker sends desktop notifications: one 5 minutes before the limit (for limits over 10
+minutes), one when you reach it, and another every 10 minutes while you keep using the app. It
+reminds you; it never closes the app.
+
+From the terminal:
+
+```bash
+linux-time-tracker limit set discord 30m
+linux-time-tracker limit set firefox 1h30m
+linux-time-tracker limit list
+linux-time-tracker limit remove discord
+```
 
 ## How it works
 
@@ -102,6 +165,13 @@ Your history lives in `~/.local/share/linux-time-tracker/usage.db`.
 - On **X11** the tracker reads `_NET_ACTIVE_WINDOW` and `WM_CLASS` with `xprop`, and maps the class
   to an installed `.desktop` file for a proper name and icon. Idle time comes from Mutter's
   IdleMonitor on GNOME, or `xprintidle` elsewhere.
+- **Websites**: the extension sends the active tab's site to `linux-time-tracker native-host`, a
+  small process the browser starts through native messaging. It writes one state file per browser
+  in your runtime folder; when that browser has focus, the tracker adds the site to the session.
+  Switching tabs starts a new session for the same browser, so app totals stay exact.
+- **Limits** are kept in the same database. On every check, the tracker adds up today's time for the
+  focused app and sends a notification (`notify-send`, or D-Bus if that's missing) when it crosses
+  a reminder point. It remembers which reminders it already sent today.
 - The **dashboard** only reads the database. It splits sessions at midnight so each day gets its
   own share.
 
@@ -130,6 +200,7 @@ the output parsers for every backend, and backend detection):
 ```bash
 pip install pytest
 pytest
+node tests/extension.test.mjs   # the browser extension, against a fake browser API
 ```
 
 To try the dashboard with a week of fake data:
@@ -148,6 +219,9 @@ python3 -m linux_time_tracker --db /tmp/demo.db gui
 | `linux_time_tracker/db.py` | SQLite storage |
 | `linux_time_tracker/gui.py` | GTK 4 dashboard (glass styling is the `CSS` block at the top) |
 | `linux_time_tracker/colors.py` | Each app's color for its bar and the background glow |
+| `linux_time_tracker/browsers.py` | Website tracking: native messaging host and browser matching |
+| `linux_time_tracker/limits.py` | Daily limits and reminders |
+| `browser-extension/` | The browser extension (Firefox and Chrome-based browsers) |
 | `gnome-extension*/` | The GNOME Shell companion extension |
 
 ## Uninstall

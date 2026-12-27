@@ -21,13 +21,15 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, autostart, paths  # noqa: E402
+from . import APP_ID, __version__, autostart, browsers, paths  # noqa: E402
 from .colors import PALETTE, assign_colors, share_columns  # noqa: E402
 from .daemon import is_running  # noqa: E402
 from .db import Store  # noqa: E402
 from .report import (  # noqa: E402
     AppTotal,
+    BrowserSites,
     daily_seconds,
+    sites_for_days,
     format_duration,
     totals_for_day,
     totals_for_days,
@@ -36,12 +38,14 @@ from .report import (  # noqa: E402
 
 REFRESH_SECONDS = 5
 BAR_HEIGHT = 120
+SITES_SHOWN = 6
+WEBSITES_HELP = "https://github.com/Sedki7/linux-time-tracker#websites"
 
 
 def _palette_css() -> str:
     rules = []
     for i, hex_color in enumerate(PALETTE):
-        rules.append(f".c{i} progress, .seg.c{i} {{ background-color: {hex_color}; }}")
+        rules.append(f".c{i} progress, .seg.c{i}, .avatar.c{i} {{ background-color: {hex_color}; }}")
         rules.append(
             f".blob.c{i} {{ background-image: radial-gradient(circle closest-side, "
             f"alpha({hex_color}, 0.85), alpha({hex_color}, 0.0)); }}"
@@ -150,6 +154,31 @@ window.ltt.dark .day-trough { background-color: alpha(white, 0.07); }
 button.pill-action { border-radius: 999px; padding: 2px 14px; min-height: 26px; font-weight: 600; }
 
 .empty { padding: 28px 24px; }
+
+/* ---- limits ------------------------------------------------------ */
+.limit-note { font-size: 12px; font-feature-settings: "tnum"; }
+.over { color: #e0484d; }
+window.ltt.dark .over { color: #ff7a7e; }
+progressbar.usage.over-bar progress { background-color: #e0484d; }
+popover.limit-popover > contents { border-radius: 20px; padding: 14px; }
+.popover-title { font-size: 15px; font-weight: 700; }
+spinbutton { border-radius: 12px; }
+button.soft { border-radius: 999px; padding: 4px 16px; }
+
+/* ---- websites ---------------------------------------------------- */
+.section-title { font-size: 14px; font-weight: 700; padding: 8px 12px 2px 12px; }
+.browser-head { padding: 10px 12px 4px 12px; }
+.browser-name { font-size: 14px; font-weight: 700; }
+.site-row { padding: 6px 12px; border-radius: 14px; }
+.site-name { font-size: 14px; }
+.avatar { min-width: 28px; min-height: 28px; border-radius: 9px; color: white;
+          font-weight: 800; font-size: 13px; }
+progressbar.site-bar trough { margin: 0; padding: 0; min-width: 0; min-height: 4px; border-radius: 999px;
+                              background-color: alpha(#1e2430, 0.06); border: none; }
+window.ltt.dark progressbar.site-bar trough { background-color: alpha(white, 0.07); }
+progressbar.site-bar progress { margin: 0; min-width: 0; min-height: 4px; border-radius: 999px; border: none; }
+button.more { border-radius: 999px; margin: 4px 8px 6px 8px; }
+.hint { padding: 16px 18px; }
 """ + _palette_css()
 
 _icon_cache: dict[str, Gio.Icon] = {}
@@ -211,7 +240,11 @@ def _label(text: str = "", *classes: str, xalign: float = 0) -> Gtk.Label:
     return label
 
 
-def app_row(total: AppTotal, top_seconds: float, all_seconds: float, color: int) -> Gtk.Widget:
+def app_row(total: AppTotal, top_seconds: float, all_seconds: float, color: int,
+            limit: Optional[float] = None) -> Gtk.Widget:
+    """One app: icon, name, a bar and its time. With a daily limit (day view),
+    the bar fills towards the limit and the line under the time says how much
+    of it is used."""
     row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
     image = Gtk.Image.new_from_gicon(icon_for(total.app_id))
     image.set_pixel_size(36)
@@ -222,20 +255,189 @@ def app_row(total: AppTotal, top_seconds: float, all_seconds: float, color: int)
     name = _label(total.app_name, "app-name", "ink")
     name.set_ellipsize(Pango.EllipsizeMode.END)
     middle.append(name)
-    bar = Gtk.ProgressBar(fraction=total.seconds / top_seconds if top_seconds else 0)
+    over = limit is not None and total.seconds >= limit
+    if limit:
+        fraction = min(1.0, total.seconds / limit)
+    else:
+        fraction = total.seconds / top_seconds if top_seconds else 0
+    bar = Gtk.ProgressBar(fraction=fraction)
     bar.add_css_class("usage")
     bar.add_css_class(f"c{color}")
+    if over:
+        bar.add_css_class("over-bar")
     middle.append(bar)
     row.append(middle)
 
     right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
-    right.set_size_request(76, -1)
-    right.append(_label(format_duration(total.seconds), "duration", "ink", xalign=1))
-    pct = (total.seconds / all_seconds * 100) if all_seconds else 0
-    right.append(_label(f"{pct:.0f}%", "share", "muted", xalign=1))
+    right.set_size_request(92, -1)
+    duration = _label(format_duration(total.seconds), "duration", "ink", xalign=1)
+    right.append(duration)
+    if limit:
+        if over:
+            note = _label(f"{format_duration(total.seconds - limit)} over", "limit-note", "over", xalign=1)
+            duration.add_css_class("over")
+        else:
+            note = _label(f"of {format_duration(limit)} limit", "limit-note", "muted", xalign=1)
+        right.append(note)
+        tip = f"{total.app_name}: {format_duration(total.seconds)} of a {format_duration(limit)} daily limit"
+    else:
+        pct = (total.seconds / all_seconds * 100) if all_seconds else 0
+        right.append(_label(f"{pct:.0f}%", "share", "muted", xalign=1))
+        tip = f"{total.app_name}: {format_duration(total.seconds)}. Click to set a daily limit."
     row.append(right)
-    row.set_tooltip_text(f"{total.app_name}: {format_duration(total.seconds)}")
+    row.set_tooltip_text(tip)
     return row
+
+
+class LimitPopover(Gtk.Popover):
+    """Set or remove one app's daily limit."""
+
+    def __init__(self, app_name: str, current: Optional[float], on_save, on_remove):
+        super().__init__()
+        self.add_css_class("limit-popover")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.append(_label(f"Daily limit for {app_name}", "popover-title"))
+        secs = int(current or 3600)
+        spin_row = Gtk.Box(spacing=8)
+        self.hours = Gtk.SpinButton.new_with_range(0, 23, 1)
+        self.hours.set_value(secs // 3600)
+        self.minutes = Gtk.SpinButton.new_with_range(0, 55, 5)
+        self.minutes.set_value((secs % 3600) // 60 // 5 * 5)
+        for spin, unit in ((self.hours, "h"), (self.minutes, "min")):
+            spin.set_numeric(True)
+            spin_row.append(spin)
+            spin_row.append(_label(unit, "muted"))
+        box.append(spin_row)
+        hint = _label("You'll get a reminder 5 minutes before the limit, and when you reach it.", "muted")
+        hint.set_wrap(True)
+        hint.set_max_width_chars(34)
+        box.append(hint)
+        buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        if current:
+            remove = Gtk.Button(label="Remove limit")
+            remove.add_css_class("soft")
+            remove.connect("clicked", lambda *_: (on_remove(), self.popdown()))
+            buttons.append(remove)
+        save = Gtk.Button(label="Save limit")
+        save.add_css_class("soft")
+        save.add_css_class("suggested-action")
+        save.connect("clicked", self._save, on_save)
+        buttons.append(save)
+        box.append(buttons)
+        self.set_child(box)
+        self.set_default_widget(save)
+
+    def _save(self, _button, on_save):
+        seconds = int(self.hours.get_value()) * 3600 + int(self.minutes.get_value()) * 60
+        if seconds > 0:
+            on_save(seconds)
+        self.popdown()
+
+
+def site_row(site: str, seconds: float, top: float, color: int) -> Gtk.Widget:
+    row = Gtk.Box(spacing=12)
+    row.add_css_class("site-row")
+    avatar = _label(site[:1].upper(), "avatar", f"c{color}", xalign=0.5)
+    avatar.set_valign(Gtk.Align.CENTER)
+    row.append(avatar)
+    middle = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, hexpand=True,
+                     valign=Gtk.Align.CENTER)
+    name = _label(site, "site-name", "ink")
+    name.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+    middle.append(name)
+    bar = Gtk.ProgressBar(fraction=seconds / top if top else 0)
+    bar.add_css_class("site-bar")
+    bar.add_css_class(f"c{color}")
+    middle.append(bar)
+    row.append(middle)
+    duration = _label(format_duration(seconds), "duration", "ink", xalign=1)
+    duration.set_size_request(92, -1)
+    row.append(duration)
+    return row
+
+
+class WebsitesCard(Gtk.Box):
+    """Time per website, one group per browser."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.add_css_class("glass")
+        self.add_css_class("card")
+        self.expanded: set[str] = set()
+
+    def show(self, groups: list[BrowserSites], browsers_used: list[AppTotal]) -> None:
+        _clear(self)
+        if not groups:
+            if not browsers_used:
+                self.set_visible(False)
+                return
+            self._hint(browsers_used[0].app_name)
+            self.set_visible(True)
+            return
+        self.append(_label("Websites", "section-title", "ink"))
+        for group in groups:
+            head = Gtk.Box(spacing=10)
+            head.add_css_class("browser-head")
+            icon = Gtk.Image.new_from_gicon(icon_for(group.app_id))
+            icon.set_pixel_size(20)
+            head.append(icon)
+            name = _label(group.app_name, "browser-name", "ink")
+            name.set_hexpand(True)
+            head.append(name)
+            head.append(_label(format_duration(group.seconds), "duration", "muted", xalign=1))
+            self.append(head)
+            colors = assign_colors([x.site for x in group.sites])
+            top = group.sites[0].seconds if group.sites else 0
+            open_all = group.app_id in self.expanded
+            shown = group.sites if open_all else group.sites[:SITES_SHOWN]
+            for item in shown:
+                self.append(site_row(item.site, item.seconds, top, colors[item.site]))
+            hidden = len(group.sites) - SITES_SHOWN
+            if hidden > 0:
+                label = "Show fewer sites" if open_all else f"Show {hidden} more site{'s' if hidden != 1 else ''}"
+                more = Gtk.Button(label=label, halign=Gtk.Align.START)
+                more.add_css_class("flat")
+                more.add_css_class("more")
+                more.connect("clicked", self._toggle, group)
+                self.append(more)
+        self.set_visible(True)
+
+    def _toggle(self, _button, group: BrowserSites):
+        if group.app_id in self.expanded:
+            self.expanded.discard(group.app_id)
+        else:
+            self.expanded.add(group.app_id)
+        self._last_toggle = group.app_id
+        if self.on_toggle:
+            self.on_toggle()
+
+    on_toggle = None
+
+    def _hint(self, browser_name: str) -> None:
+        box = Gtk.Box(spacing=14)
+        box.add_css_class("hint")
+        icon = Gtk.Image.new_from_icon_name("web-browser-symbolic")
+        icon.set_pixel_size(28)
+        box.append(icon)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+        text.append(_label("See time per website", "browser-name", "ink"))
+        detail = _label(f"Add the Time Tracker extension to {browser_name} to see which sites "
+                        "your browsing time goes to.", "muted")
+        detail.set_wrap(True)
+        text.append(detail)
+        box.append(text)
+        button = Gtk.Button(label="Show me how", valign=Gtk.Align.CENTER)
+        button.add_css_class("soft")
+        button.connect("clicked", self._open_help)
+        box.append(button)
+        self.append(box)
+
+    def _open_help(self, button):
+        window = button.get_root()
+        if hasattr(Gtk, "UriLauncher"):
+            Gtk.UriLauncher.new(WEBSITES_HELP).launch(window, None, None, None)
+        else:
+            Gtk.show_uri(window, WEBSITES_HELP, Gdk.CURRENT_TIME)
 
 
 class StackedBar(Gtk.Grid):
@@ -436,6 +638,7 @@ class Window(Gtk.ApplicationWindow):
         list_card.add_css_class("card")
         self.listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self.listbox.add_css_class("apps")
+        self.listbox.connect("row-activated", self._on_row_activated)
         list_card.append(self.listbox)
         self.empty_label = _label("", "empty", "muted", xalign=0.5)
         self.empty_label.set_wrap(True)
@@ -443,8 +646,15 @@ class Window(Gtk.ApplicationWindow):
         list_card.append(self.empty_label)
         body.append(list_card)
 
+        self.websites = WebsitesCard()
+        self.websites.on_toggle = lambda: GLib.idle_add(self._refresh_idle)
+        body.append(self.websites)
+        self._popover: Optional[LimitPopover] = None
+
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         scroller.set_child(body)
+        self.scroller = scroller
+        self._shown_key = None
 
         self.status_dot = Gtk.Box(valign=Gtk.Align.CENTER)
         self.status_dot.add_css_class("dot")
@@ -534,13 +744,36 @@ class Window(Gtk.ApplicationWindow):
         self.refresh()
 
     # --- data ---------------------------------------------------------
-    def _fill(self, totals: list[AppTotal], empty_text: str) -> None:
+    def _fill(self, totals: list[AppTotal], empty_text: str, days: list[date]) -> None:
+        limits = self.store.limits() if len(days) == 1 else {}
+        sites = sites_for_days(self.store, days)
+        # Rebuild only when something visible changed: rebuilding resets
+        # hover and focus, and would make the list flicker every few seconds.
+        key = (tuple(days), tuple((t.app_id, t.app_name, round(t.seconds / 60)) for t in totals),
+               tuple(sorted(limits.items())),
+               tuple((b.app_id, tuple((x.site, round(x.seconds / 60)) for x in b.sites)) for b in sites),
+               tuple(sorted(self.websites.expanded)))
+        if key == self._shown_key:
+            return
+        self._shown_key = key
+        adjustment = self.scroller.get_vadjustment()
+        position = adjustment.get_value()
         _clear(self.listbox)
         all_seconds = sum(t.seconds for t in totals)
         top = totals[0].seconds if totals else 0
         colors = assign_colors([t.app_id for t in totals])
         for t in totals:
-            self.listbox.append(app_row(t, top, all_seconds, colors[t.app_id]))
+            limit = limits.get(t.app_id, (None, None))[1]
+            row = Gtk.ListBoxRow(activatable=True)
+            row.set_child(app_row(t, top, all_seconds, colors[t.app_id], limit))
+            row.app_total = t
+            self.listbox.append(row)
+        browsers_used = [t for t in totals if browsers.browser_key_for_app(t.app_id, t.app_name)]
+        self.websites.show(sites, browsers_used)
+        # Same period: keep the scroll position. New period: start at the top.
+        target = position if key[0] == getattr(self, "_last_days", None) else 0
+        GLib.idle_add(lambda: (adjustment.set_value(target), GLib.SOURCE_REMOVE)[1])
+        self._last_days = key[0]
         self.listbox.set_visible(bool(totals))
         self.empty_label.set_label(empty_text)
         self.empty_label.set_visible(not totals)
@@ -557,7 +790,7 @@ class Window(Gtk.ApplicationWindow):
             totals = totals_for_days(self.store, days)
             first, last = days[0], days[-1]
             self.date_label.set_label(f"{first.strftime('%d %b')} to {last.strftime('%d %b %Y')}")
-            self._fill(totals, "No time recorded this week.")
+            self._fill(totals, "No time recorded this week.", days)
             per_day = daily_seconds(self.store, days)
             tracked_days = [d for d in days if d <= today and per_day.get(d)]
             avg = sum(per_day.values()) / len(tracked_days) if tracked_days else 0
@@ -581,7 +814,7 @@ class Window(Gtk.ApplicationWindow):
             empty = ("Nothing recorded yet today. Your apps appear here a few seconds "
                      "after you start using them." if self.day == today
                      else "No time recorded on this day.")
-            self._fill(totals, empty)
+            self._fill(totals, empty, [self.day])
             if totals:
                 n = len(totals)
                 self.summary_label.set_label(
@@ -612,10 +845,43 @@ class Window(Gtk.ApplicationWindow):
             self.app.ensure_daemon(force=True)
         self.refresh()
 
+    def _refresh_idle(self) -> bool:
+        self.refresh()
+        return GLib.SOURCE_REMOVE
+
     def _tick(self) -> bool:
         self.app.ensure_daemon()
-        self.refresh()
+        if self._popover is None:  # don't rebuild the list under an open editor
+            self.refresh()
         return GLib.SOURCE_CONTINUE
+
+    # --- daily limits -------------------------------------------------
+    def _on_row_activated(self, _listbox, row):
+        total: AppTotal = getattr(row, "app_total", None)
+        if total is None:
+            return
+        current = self.store.limits().get(total.app_id, (None, None))[1]
+
+        def save(seconds: int):
+            self.store.set_limit(total.app_id, total.app_name, seconds)
+
+        def remove():
+            self.store.remove_limit(total.app_id)
+
+        popover = LimitPopover(total.app_name, current, save, remove)
+        popover.set_parent(row)
+        popover.connect("closed", self._on_popover_closed)
+        self._popover = popover
+        popover.popup()
+
+    def _on_popover_closed(self, popover):
+        def cleanup():
+            popover.unparent()
+            if self._popover is popover:
+                self._popover = None
+            self.refresh()
+            return GLib.SOURCE_REMOVE
+        GLib.idle_add(cleanup)
 
     def _on_close(self, *_):
         GLib.source_remove(self._timer)
@@ -659,6 +925,9 @@ class TrackerApp(Gtk.Application):
         if status and status not in ("tracking", "stopped"):
             return status, "problem", None
         current = self.store.get_meta("current_app", "")
+        site = self.store.get_meta("current_site", "")
+        if current and site:
+            return f"Recording time in {current}, on {site}", "ok", None
         if current:
             return f"Recording time in {current}", "ok", None
         return "Recording, waiting for you to use an app", "ok", None

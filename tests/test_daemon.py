@@ -69,3 +69,27 @@ def test_autostart_entry(tmp_path, monkeypatch):
     assert autostart.is_enabled()
     autostart.disable()
     assert not autostart.is_enabled()
+
+
+def test_daemon_adds_website_and_sends_limit_reminders(monkeypatch):
+    from datetime import datetime
+
+    store = Store(":memory:")
+    firefox = Sample("firefox_firefox.desktop", "Firefox")
+    sent = []
+    now = datetime(2026, 12, 20, 12, 0).timestamp()  # midday, far from a day change
+    store.set_limit("firefox_firefox.desktop", "Firefox", 1200)
+    backend = ScriptedBackend([Observation(firefox)] * 300)
+    d = Daemon(store, interval=5, backend=backend,
+               notifier=lambda title, body, urgent: sent.append((title, urgent)),
+               site_lookup=lambda app_id, name: "github.com" if "firefox" in app_id else None)
+    for i in range(0, 260):
+        d.step(now + i * 5)
+    d.tracker.close()
+    sessions = store.sessions_between(now - 10, now + 1000)
+    assert {s.site for s in sessions} == {"github.com"}
+    assert store.get_meta("current_site") == "github.com"
+    stages = [t for t, _ in sent]
+    assert stages[0] == "Firefox: 5m left today"
+    assert stages[1] == "Firefox: daily limit reached"
+    assert sent[1][1] is True

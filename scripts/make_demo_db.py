@@ -22,7 +22,16 @@ APPS = [
     ("spotify_spotify.desktop", "Spotify", 0.3),
     ("org.gnome.TextEditor.desktop", "Text Editor", 0.3),
     ("discord_discord.desktop", "Discord", 0.5),
+    ("google-chrome.desktop", "Google Chrome", 0.6),
 ]
+
+
+SITES = {
+    "firefox_firefox.desktop": [("github.com", 4), ("stackoverflow.com", 3), ("youtube.com", 3),
+                                ("docs.python.org", 2), ("mail.google.com", 2), ("reddit.com", 1),
+                                ("linkedin.com", 1), ("news.ycombinator.com", 1)],
+    "google-chrome.desktop": [("figma.com", 3), ("meet.google.com", 2), ("notion.so", 1)],
+}
 
 
 def main(path: str) -> None:
@@ -40,9 +49,15 @@ def main(path: str) -> None:
         while t < end_of_day:
             app_id, name, _ = rng.choices(APPS, weights)[0]
             length = rng.uniform(2, 25) * 60
-            sessions.append(Session(app_id, name, t, t + length))
+            site = None
+            if app_id in SITES:
+                options = SITES[app_id]
+                site = rng.choices([o[0] for o in options], [o[1] for o in options])[0]
+            sessions.append(Session(app_id, name, t, t + length, site))
             t += length + rng.uniform(0, 3) * 60
     store.add_sessions(sessions)
+    store.set_limit("discord_discord.desktop", "Discord", 30 * 60)
+    store.set_limit("firefox_firefox.desktop", "Firefox", 2 * 3600)
     print(f"wrote {len(sessions)} sessions to {path}")
 
 

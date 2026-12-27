@@ -54,6 +54,19 @@ exec python3 -m linux_time_tracker "\$@"
 SH
 chmod +x "$LAUNCHER"
 
+# Browser extension + native messaging host (time per website).
+HOST="$DATA_HOME/linux-time-tracker/native-host"
+cat > "$HOST" <<SH
+#!/bin/sh
+export PYTHONPATH="$PREFIX\${PYTHONPATH:+:\$PYTHONPATH}"
+exec python3 -m linux_time_tracker native-host "\$@"
+SH
+chmod +x "$HOST"
+EXT_COPY="$DATA_HOME/linux-time-tracker/browser-extension"
+rm -rf "$EXT_COPY"
+cp -r "$SRC/browser-extension" "$EXT_COPY"
+"$LAUNCHER" browser-setup --host "$HOST" || true
+
 mkdir -p "$DATA_HOME/applications" "$DATA_HOME/icons/hicolor/scalable/apps"
 sed "s|@LAUNCHER@|$LAUNCHER|" "$SRC/data/io.github.sedki7.LinuxTimeTracker.desktop" \
   > "$DATA_HOME/applications/io.github.sedki7.LinuxTimeTracker.desktop"
@@ -89,6 +102,11 @@ fi
 
 echo
 echo "Done. Open \"Time Tracker\" from your app grid, or run: linux-time-tracker"
+echo
+echo "For time per website, add the browser extension (one time, per browser):"
+echo "  Chrome, Brave, Edge, Chromium, Vivaldi: open the extensions page, turn on Developer mode,"
+echo "    click \"Load unpacked\" and pick $EXT_COPY"
+echo "  Firefox: see the README section \"Websites\"."
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Note: $BIN is not on your PATH; use $LAUNCHER";; esac
 if [ "${NEED_RELOGIN:-0}" = 1 ]; then
   echo
