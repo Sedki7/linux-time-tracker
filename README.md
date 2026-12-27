@@ -5,14 +5,19 @@ application has focus, and a GTK 4 dashboard shows your time per app for any day
 Everything stays on your computer in a local SQLite file.
 
 <p align="center">
-  <img src="docs/screenshot-day.png" width="380" alt="Day view: total time and time per app">
-  <img src="docs/screenshot-week.png" width="380" alt="Week view: a bar per day and time per app">
+  <img src="docs/screenshot-day.png" width="300" alt="Day view in light mode: total time, a bar of how the day was split, and time per app">
+  <img src="docs/screenshot-week.png" width="300" alt="Week view: a bar per day and time per app">
+  <img src="docs/screenshot-dark.png" width="300" alt="Day view in dark mode">
 </p>
 <p align="center"><sub>Screenshots use made-up demo data (<code>scripts/make_demo_db.py</code>).</sub></p>
 
 ## Features
 
-- Time per app for today, any past day, or a whole week, with a bar per day
+- A frosted-glass window with soft rounded corners, over a blurred glow drawn in the colors of
+  the apps you used most, so the background itself shows how your day went. It follows
+  GNOME's light or dark style
+- Time per app for today, any past day, or a whole week, with a bar per day and one bar that
+  shows how the time was split between apps
 - Works on **GNOME (Wayland and X11)**, **any X11 desktop**, **Sway** and **Hyprland**
 - **Idle detection**: after 5 minutes without keyboard or mouse input, time stops counting,
   and the idle minutes are taken back off the app
@@ -66,9 +71,12 @@ On Fedora, install `python3-gobject gtk4 xprop` instead of the apt packages.
 | `linux-time-tracker autostart enable` / `disable` | Start the tracker at login, or stop doing so |
 | `linux-time-tracker daemon --interval 5 --idle-threshold 300` | Run the tracker by hand |
 
-In the dashboard, use the arrows to move between days (or weeks), **Day / Week** to switch views,
-and click a day's bar in the week view to open that day. The menu has **Pause tracking** and
-**Start tracking at login**.
+In the dashboard, use the arrows (or Alt+Left and Alt+Right) to move between days or weeks,
+**Day / Week** to switch views, and click a day's bar in the week view to open that day. Alt+Home
+goes back to today. The pill at the bottom shows whether tracking is running, with a **Resume**
+button when it's paused. The menu has **Pause tracking** and **Start tracking at login**.
+
+To force light or dark mode, start it with `LINUX_TIME_TRACKER_THEME=dark` (or `light`).
 
 Your history lives in `~/.local/share/linux-time-tracker/usage.db`.
 
@@ -138,7 +146,8 @@ python3 -m linux_time_tracker --db /tmp/demo.db gui
 | `linux_time_tracker/apps.py` | Window class to `.desktop` app lookup |
 | `linux_time_tracker/report.py` | Per-app and per-day totals |
 | `linux_time_tracker/db.py` | SQLite storage |
-| `linux_time_tracker/gui.py` | GTK 4 dashboard |
+| `linux_time_tracker/gui.py` | GTK 4 dashboard (glass styling is the `CSS` block at the top) |
+| `linux_time_tracker/colors.py` | Each app's color for its bar and the background glow |
 | `gnome-extension*/` | The GNOME Shell companion extension |
 
 ## Uninstall
