@@ -19,7 +19,7 @@ Everything stays on your computer in a local SQLite file.
 - A **Settings** page (the gear in the header) for daily limits, light or dark style, pausing,
   starting at login and updates
 - Time per app for today, any past day, or a whole week, with a bar per day and one bar that
-  shows how the time was split between apps
+  shows how the time was split between apps, with a color key under it naming each app
 - **Time per website, for each browser** (Firefox, Chrome, Brave, Edge, Chromium, Vivaldi) with a
   small browser extension: click a browser in the list to see its websites. See [Websites](#websites)
 - **Daily time limits per app**: set them in Settings, or click an app to set one. You get a reminder 5 minutes before the

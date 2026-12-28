@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 
-# Ten hues that stay readable behind frosted glass in light and dark mode.
+# Ten hues that stay readable behind frosted glass in light and dark mode, and far
+# enough apart that the color key under the day bar can tell every app apart.
 PALETTE = [
     "#5b8def",  # blue
     "#9b6cf2",  # violet
@@ -14,8 +15,8 @@ PALETTE = [
     "#14b8c4",  # teal
     "#e5b931",  # gold
     "#ef5d5d",  # red
-    "#7c8cf8",  # periwinkle
-    "#4fb286",  # mint
+    "#a47b5f",  # brown
+    "#97c23c",  # lime
 ]
 
 

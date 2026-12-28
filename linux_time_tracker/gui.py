@@ -49,7 +49,7 @@ WEBSITES_HELP = "https://github.com/Sedki7/linux-time-tracker#websites"
 def _palette_css() -> str:
     rules = []
     for i, hex_color in enumerate(PALETTE):
-        rules.append(f".c{i} progress, .seg.c{i}, .avatar.c{i} {{ background-color: {hex_color}; }}")
+        rules.append(f".c{i} progress, .seg.c{i}, .avatar.c{i}, .key-dot.c{i} {{ background-color: {hex_color}; }}")
         rules.append(
             f".blob.c{i} {{ background-image: radial-gradient(circle closest-side, "
             f"alpha({hex_color}, 0.85), alpha({hex_color}, 0.0)); }}"
@@ -69,10 +69,10 @@ window.ltt.dark .blob { opacity: 0.8; }
 .blob.idle { background-image: radial-gradient(circle closest-side, alpha(#7c8cf8, 0.6), alpha(#7c8cf8, 0)); }
 
 /* ---- header ------------------------------------------------------ */
-headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 58px;
-                         padding: 10px 14px 2px 14px; }
+headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 64px;
+                         padding: 18px 20px 6px 20px; }
 .pill-group, .switcher {
-  border-radius: 999px; padding: 3px;
+  border-radius: 999px; padding: 5px;
   background-color: alpha(white, 0.55);
   border: 1px solid alpha(white, 0.8);
   box-shadow: 0 4px 14px alpha(#1b2340, 0.08), inset 0 1px alpha(white, 0.9);
@@ -83,25 +83,35 @@ window.ltt.dark .pill-group, window.ltt.dark .switcher {
   box-shadow: 0 4px 14px alpha(black, 0.3), inset 0 1px alpha(white, 0.05);
 }
 .pill-group button.seg-btn, .switcher button {
-  border-radius: 999px; min-height: 30px; min-width: 32px; padding: 0 8px;
-  background: none; border: none; box-shadow: none; color: inherit;
+  border-radius: 999px; min-height: 32px; min-width: 38px; padding: 0 10px; margin: 0 1px;
+  background: none; border: none; box-shadow: none;
+  color: #1e2430;
   transition: background-color 150ms ease;
 }
-.pill-group button.seg-btn.text { padding: 0 14px; font-weight: 600; }
-.switcher button { padding: 0 18px; font-weight: 600; }
+window.ltt.dark .pill-group button.seg-btn, window.ltt.dark .switcher button { color: #e9ecf2; }
+/* Icons in full ink, a little larger, so they read clearly on the frosted glass. */
+.pill-group button.seg-btn image { color: inherit; -gtk-icon-size: 18px; opacity: 1; }
+.pill-group button.seg-btn.text { padding: 0 16px; font-weight: 600; }
+.switcher button { padding: 0 20px; font-weight: 600; }
 .pill-group button.seg-btn:hover, .switcher button:hover:not(:checked) { background-color: alpha(white, 0.7); }
 window.ltt.dark .pill-group button.seg-btn:hover,
 window.ltt.dark .switcher button:hover:not(:checked) { background-color: alpha(white, 0.08); }
 .pill-group button.seg-btn:active { background-color: alpha(white, 0.95); }
 window.ltt.dark .pill-group button.seg-btn:active { background-color: alpha(white, 0.14); }
-.pill-group button.seg-btn:disabled { opacity: 0.32; background: none; }
+.pill-group button.seg-btn:disabled { opacity: 0.38; background: none; }
+/* Keyboard focus shows as a thin ring, never as a filled button, so it can't look selected. */
+.pill-group button.seg-btn:focus-visible, .switcher button:focus-visible {
+  outline: 2px solid alpha(#5b8def, 0.55); outline-offset: -2px;
+}
+.switcher button:focus:not(:checked) { background-color: transparent; box-shadow: none; }
 .switcher button:checked { background-color: white; box-shadow: 0 2px 8px alpha(#1b2340, 0.14); }
 window.ltt.dark .switcher button:checked { background-color: alpha(white, 0.16); box-shadow: none; }
 .page-title { font-size: 15px; font-weight: 800; }
 headerbar.glass-header windowcontrols button {
-  border-radius: 999px; min-width: 26px; min-height: 26px; padding: 2px; margin: 0 2px;
-  background-color: alpha(white, 0.45); border: none; box-shadow: none;
+  border-radius: 999px; min-width: 28px; min-height: 28px; padding: 4px; margin: 0 3px;
+  background-color: alpha(white, 0.6); border: none; box-shadow: none; color: #1e2430;
 }
+window.ltt.dark headerbar.glass-header windowcontrols button { color: #e9ecf2; }
 window.ltt.dark headerbar.glass-header windowcontrols button { background-color: alpha(white, 0.07); }
 headerbar.glass-header windowcontrols button:hover { background-color: alpha(white, 0.85); }
 window.ltt.dark headerbar.glass-header windowcontrols button:hover { background-color: alpha(white, 0.15); }
@@ -159,7 +169,11 @@ window.ltt.dark .muted { color: alpha(#e9ecf2, 0.62); }
 .seg { min-height: 10px; }
 .seg.first { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .seg.last { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
-.seg.rest { background-color: #9aa3b2; }
+.seg.rest, .key-dot.rest { background-color: #9aa3b2; }
+.color-key { margin-top: 4px; }
+.key-dot { min-width: 10px; min-height: 10px; border-radius: 999px; }
+.key-name { font-size: 12px; }
+.key-share { font-size: 12px; }
 
 /* ---- app rows ---------------------------------------------------- */
 list.apps { background: none; }
@@ -470,6 +484,8 @@ class StackedBar(Gtk.Grid):
         super().__init__(column_homogeneous=True, hexpand=True)
         self.add_css_class("stack")
         self.set_overflow(Gtk.Overflow.HIDDEN)
+        self.parts: list[tuple[str, str]] = []
+        self.shares: dict[str, float] = {}
 
     def set_totals(self, totals: list[AppTotal], colors: dict[str, int]) -> None:
         _clear(self)
@@ -496,6 +512,42 @@ class StackedBar(Gtk.Grid):
             seg.set_tooltip_text(name)
             self.attach(seg, col, 0, width, 1)
             col += width
+        self.set_visible(bool(parts))
+        self.parts = [(cls, name) for cls, width, name in parts if width > 0]
+        self.shares = {}
+        for t in kept:
+            self.shares[t.app_name] = t.seconds / total
+        if total:
+            rest = total - sum(t.seconds for t in kept)
+            if rest > 0:
+                self.shares["Other apps"] = rest / total
+
+
+class ColorKey(Gtk.FlowBox):
+    """Names the color of each part of the stacked bar, in the same order."""
+
+    def __init__(self):
+        super().__init__(selection_mode=Gtk.SelectionMode.NONE, column_spacing=14, row_spacing=6,
+                         max_children_per_line=4, min_children_per_line=2, homogeneous=False)
+        self.add_css_class("color-key")
+        self.set_can_target(False)
+
+    def set_parts(self, parts: list[tuple[str, str]], shares: dict[str, float]) -> None:
+        _clear(self)
+        for cls, name in parts:
+            item = Gtk.Box(spacing=6)
+            dot = Gtk.Box(valign=Gtk.Align.CENTER)
+            dot.add_css_class("key-dot")
+            dot.add_css_class(cls)
+            item.append(dot)
+            label = _label(name, "key-name", "ink")
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            label.set_max_width_chars(16)
+            item.append(label)
+            share = shares.get(name)
+            if share is not None:
+                item.append(_label(f"{round(share * 100)}%", "key-share", "muted"))
+            self.append(item)
         self.set_visible(bool(parts))
 
 
@@ -675,7 +727,8 @@ class Window(Gtk.ApplicationWindow):
         self.summary_label.set_wrap(True)
         self.stack_bar = StackedBar()
         self.stack_bar.set_margin_top(10)
-        for widget in (self.date_label, self.total_label, self.summary_label, self.stack_bar):
+        self.color_key = ColorKey()
+        for widget in (self.date_label, self.total_label, self.summary_label, self.stack_bar, self.color_key):
             hero.append(widget)
         body.append(hero)
 
@@ -786,6 +839,7 @@ class Window(Gtk.ApplicationWindow):
         self.nav_group.set_visible(False)
         self.back_group.set_visible(True)
         self.settings_btn.set_sensitive(False)
+        self.back_btn.grab_focus()
 
     def close_settings(self) -> bool:
         if self.pages.get_visible_child_name() != "settings":
@@ -795,6 +849,9 @@ class Window(Gtk.ApplicationWindow):
         self.back_group.set_visible(False)
         self.nav_group.set_visible(True)
         self.settings_btn.set_sensitive(True)
+        # Give focus back to the gear button. Otherwise GTK moves it to the first
+        # button it finds, Day, which then looks selected next to the real choice.
+        self.settings_btn.grab_focus()
         self._shown_key = None  # limits may have changed
         self.refresh()
         return True
@@ -918,6 +975,7 @@ class Window(Gtk.ApplicationWindow):
         self.empty_label.set_visible(not totals)
         self.total_label.set_label(format_duration(all_seconds) if totals else "0m")
         self.stack_bar.set_totals(totals, colors)
+        self.color_key.set_parts(self.stack_bar.parts, self.stack_bar.shares)
         self.aurora.set_apps([t.app_id for t in totals], colors)
 
     def refresh(self) -> None:
