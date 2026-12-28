@@ -101,3 +101,13 @@ def test_old_database_gets_site_column(tmp_path):
     conn.close()
     store = Store(path)
     assert store.sessions_between(0, 100) == [Session("a", "A", 0, 10, None)]
+
+
+def test_week_heading():
+    from linux_time_tracker.report import week_heading
+
+    today = date(2026, 12, 28)
+    assert week_heading(week_days(today), today) == "This week (week 53), 28 Dec 2026 to 3 Jan 2027"
+    assert week_heading(week_days(date(2026, 12, 21)), today) == "Last week (week 52), 21 to 27 Dec"
+    assert week_heading(week_days(date(2026, 11, 30)), today) == "Week 49, 30 Nov to 6 Dec"
+    assert week_heading(week_days(date(2025, 6, 4)), today) == "Week 23, 2 to 8 Jun 2025"

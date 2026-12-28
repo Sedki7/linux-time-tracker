@@ -30,6 +30,28 @@ def week_days(any_day: date, week_start: int = 0) -> list[date]:
     return [first + timedelta(days=i) for i in range(7)]
 
 
+def week_heading(days: list[date], today: date) -> str:
+    """'This week (week 53), 28 Dec to 3 Jan 2027' or 'Week 51, 14 to 20 Dec'."""
+    first, last = days[0], days[-1]
+    number = first.isocalendar()[1]
+    if first <= today <= last:
+        label = f"This week (week {number})"
+    elif first <= today - timedelta(days=7) <= last:
+        label = f"Last week (week {number})"
+    else:
+        label = f"Week {number}"
+    if first.year != last.year:
+        span = f"{first.day} {first.strftime('%b %Y')} to {last.day} {last.strftime('%b %Y')}"
+    else:
+        if first.month == last.month:
+            span = f"{first.day} to {last.day} {last.strftime('%b')}"
+        else:
+            span = f"{first.day} {first.strftime('%b')} to {last.day} {last.strftime('%b')}"
+        if first.year != today.year:
+            span += f" {first.year}"
+    return f"{label}, {span}"
+
+
 def clip(session: Session, t0: float, t1: float) -> float:
     return max(0.0, min(session.end, t1) - max(session.start, t0))
 

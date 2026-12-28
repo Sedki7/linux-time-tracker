@@ -35,6 +35,7 @@ from .report import (  # noqa: E402
     totals_for_day,
     totals_for_days,
     week_days,
+    week_heading,
 )
 
 REFRESH_SECONDS = 5
@@ -606,7 +607,10 @@ class Window(Gtk.ApplicationWindow):
         switcher.add_css_class("switcher")
         self.day_toggle = Gtk.ToggleButton(label="Day", active=True)
         self.week_toggle = Gtk.ToggleButton(label="Week", group=self.day_toggle)
+        # Listen on both buttons and act on the one that turns on: the other one
+        # turns off first, before the new mode is set.
         self.day_toggle.connect("toggled", self._on_mode)
+        self.week_toggle.connect("toggled", self._on_mode)
         switcher.append(self.day_toggle)
         switcher.append(self.week_toggle)
         header.set_title_widget(switcher)
@@ -777,8 +781,9 @@ class Window(Gtk.ApplicationWindow):
     def _week_mode(self) -> bool:
         return self.week_toggle.get_active()
 
-    def _on_mode(self, *_):
-        self.refresh()
+    def _on_mode(self, button):
+        if button.get_active():
+            self.refresh()
 
     def move(self, direction: int) -> None:
         step = 7 if self._week_mode() else 1
@@ -839,7 +844,7 @@ class Window(Gtk.ApplicationWindow):
             days = week_days(self.day)
             totals = totals_for_days(self.store, days)
             first, last = days[0], days[-1]
-            self.date_label.set_label(f"{first.strftime('%d %b')} to {last.strftime('%d %b %Y')}")
+            self.date_label.set_label(week_heading(days, today))
             self._fill(totals, "No time recorded this week.", days)
             per_day = daily_seconds(self.store, days)
             tracked_days = [d for d in days if d <= today and per_day.get(d)]
