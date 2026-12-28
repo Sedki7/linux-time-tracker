@@ -30,6 +30,7 @@ from .report import (  # noqa: E402
     AppTotal,
     BrowserSites,
     daily_seconds,
+    day_bounds,
     sites_for_days,
     format_duration,
     totals_for_day,
@@ -68,40 +69,71 @@ window.ltt.dark .blob { opacity: 0.8; }
 .blob.idle { background-image: radial-gradient(circle closest-side, alpha(#7c8cf8, 0.6), alpha(#7c8cf8, 0)); }
 
 /* ---- header ------------------------------------------------------ */
-headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 56px; padding: 8px 12px 0 12px; }
-headerbar.glass-header button.round, headerbar.glass-header menubutton.round > button {
-  border-radius: 999px; min-width: 34px; min-height: 34px; padding: 0;
-  background-color: alpha(white, 0.55); border: 1px solid alpha(white, 0.7);
-  box-shadow: 0 2px 8px alpha(#1b2340, 0.08);
-}
-window.ltt.dark headerbar.glass-header button.round, window.ltt.dark headerbar.glass-header menubutton.round > button {
-  background-color: alpha(#262b3a, 0.6); border-color: alpha(white, 0.08);
-}
-headerbar.glass-header button.round:disabled { opacity: 0.4; }
-headerbar.glass-header button.pill { border-radius: 999px; padding: 4px 14px; }
-.switcher {
+headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 58px;
+                         padding: 10px 14px 2px 14px; }
+.pill-group, .switcher {
   border-radius: 999px; padding: 3px;
-  background-color: alpha(white, 0.45); border: 1px solid alpha(white, 0.65);
+  background-color: alpha(white, 0.55);
+  border: 1px solid alpha(white, 0.8);
+  box-shadow: 0 4px 14px alpha(#1b2340, 0.08), inset 0 1px alpha(white, 0.9);
 }
-window.ltt.dark .switcher { background-color: alpha(#262b3a, 0.55); border-color: alpha(white, 0.08); }
-.switcher button {
-  border-radius: 999px; padding: 4px 18px; min-height: 26px;
-  background: none; border: none; box-shadow: none; font-weight: 600;
+window.ltt.dark .pill-group, window.ltt.dark .switcher {
+  background-color: alpha(#262b3a, 0.62);
+  border-color: alpha(white, 0.08);
+  box-shadow: 0 4px 14px alpha(black, 0.3), inset 0 1px alpha(white, 0.05);
 }
-.switcher button:checked { background-color: alpha(white, 0.95); box-shadow: 0 2px 6px alpha(#1b2340, 0.12); }
-window.ltt.dark .switcher button:checked { background-color: alpha(white, 0.14); }
+.pill-group button.seg-btn, .switcher button {
+  border-radius: 999px; min-height: 30px; min-width: 32px; padding: 0 8px;
+  background: none; border: none; box-shadow: none; color: inherit;
+  transition: background-color 150ms ease;
+}
+.pill-group button.seg-btn.text { padding: 0 14px; font-weight: 600; }
+.switcher button { padding: 0 18px; font-weight: 600; }
+.pill-group button.seg-btn:hover, .switcher button:hover:not(:checked) { background-color: alpha(white, 0.7); }
+window.ltt.dark .pill-group button.seg-btn:hover,
+window.ltt.dark .switcher button:hover:not(:checked) { background-color: alpha(white, 0.08); }
+.pill-group button.seg-btn:active { background-color: alpha(white, 0.95); }
+window.ltt.dark .pill-group button.seg-btn:active { background-color: alpha(white, 0.14); }
+.pill-group button.seg-btn:disabled { opacity: 0.32; background: none; }
+.switcher button:checked { background-color: white; box-shadow: 0 2px 8px alpha(#1b2340, 0.14); }
+window.ltt.dark .switcher button:checked { background-color: alpha(white, 0.16); box-shadow: none; }
+.page-title { font-size: 15px; font-weight: 800; }
+headerbar.glass-header windowcontrols button {
+  border-radius: 999px; min-width: 26px; min-height: 26px; padding: 2px; margin: 0 2px;
+  background-color: alpha(white, 0.45); border: none; box-shadow: none;
+}
+window.ltt.dark headerbar.glass-header windowcontrols button { background-color: alpha(white, 0.07); }
+headerbar.glass-header windowcontrols button:hover { background-color: alpha(white, 0.85); }
+window.ltt.dark headerbar.glass-header windowcontrols button:hover { background-color: alpha(white, 0.15); }
+
+/* ---- settings ---------------------------------------------------- */
+.section-heading { font-size: 13px; font-weight: 700; margin: 6px 6px -6px 6px; opacity: 0.75; }
+.settings-card { padding: 6px; }
+.settings-row { padding: 10px 12px; border-radius: 16px; min-height: 36px; }
+.row-title { font-size: 14px; font-weight: 600; }
+.row-subtitle { font-size: 12px; }
+.section-intro { padding: 10px 12px 4px 12px; font-size: 12px; }
+switch { border-radius: 999px; }
+switch slider { border-radius: 999px; }
+
+/* ---- websites under a browser ------------------------------------ */
+.sites-under { margin: 6px 0 2px 50px; padding-left: 10px;
+               border-left: 2px solid alpha(#1e2430, 0.08); }
+window.ltt.dark .sites-under { border-left-color: alpha(white, 0.08); }
+.chevron { margin-left: -4px; }
 
 /* ---- glass cards ------------------------------------------------- */
 .glass {
   background-color: alpha(white, 0.46);
   border: 1px solid alpha(white, 0.75);
   border-radius: 24px;
-  box-shadow: 0 12px 32px alpha(#1b2340, 0.10), inset 0 1px alpha(white, 0.9);
+  /* Kept small so the soft shadow ends before the window edge (18px away). */
+  box-shadow: 0 6px 14px alpha(#1b2340, 0.08), inset 0 1px alpha(white, 0.9);
 }
 window.ltt.dark .glass {
   background-color: alpha(#20242f, 0.62);
   border-color: alpha(white, 0.07);
-  box-shadow: 0 12px 32px alpha(black, 0.35), inset 0 1px alpha(white, 0.05);
+  box-shadow: 0 6px 14px alpha(black, 0.30), inset 0 1px alpha(white, 0.05);
 }
 .hero { padding: 20px 22px 22px 22px; }
 .card { padding: 8px; }
@@ -255,7 +287,7 @@ def _label(text: str = "", *classes: str, xalign: float = 0) -> Gtk.Label:
 
 
 def app_row(total: AppTotal, top_seconds: float, all_seconds: float, color: int,
-            limit: Optional[float] = None) -> Gtk.Widget:
+            limit: Optional[float] = None, expanded: Optional[bool] = None) -> Gtk.Widget:
     """One app: icon, name, a bar and its time. With a daily limit (day view),
     the bar fills towards the limit and the line under the time says how much
     of it is used."""
@@ -299,6 +331,17 @@ def app_row(total: AppTotal, top_seconds: float, all_seconds: float, color: int,
         right.append(_label(f"{pct:.0f}%", "share", "muted", xalign=1))
         tip = f"{total.app_name}: {format_duration(total.seconds)}. Click to set a daily limit."
     row.append(right)
+    if expanded is not None:  # a browser: its row opens the list of websites
+        chevron = Gtk.Image.new_from_icon_name("pan-down-symbolic" if expanded else "pan-end-symbolic")
+        chevron.add_css_class("chevron")
+        chevron.add_css_class("muted")
+        row.append(chevron)
+        row.chevron = chevron
+        tip = f"{total.app_name}: {format_duration(total.seconds)}. Click to see websites."
+    else:  # keep the bars of all rows lined up
+        spacer = Gtk.Box()
+        spacer.set_size_request(16, -1)
+        row.append(spacer)
     row.set_tooltip_text(tip)
     return row
 
@@ -370,88 +413,54 @@ def site_row(site: str, seconds: float, top: float, color: int) -> Gtk.Widget:
     return row
 
 
-class WebsitesCard(Gtk.Box):
-    """Time per website, one group per browser."""
+def open_help(widget: Gtk.Widget, uri: str = WEBSITES_HELP) -> None:
+    window = widget.get_root()
+    if hasattr(Gtk, "UriLauncher"):
+        Gtk.UriLauncher.new(uri).launch(window, None, None, None)
+    else:
+        Gtk.show_uri(window, uri, Gdk.CURRENT_TIME)
 
-    def __init__(self):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.add_css_class("glass")
-        self.add_css_class("card")
-        self.expanded: set[str] = set()
 
-    def show(self, groups: list[BrowserSites], browsers_used: list[AppTotal]) -> None:
-        _clear(self)
-        if not groups:
-            if not browsers_used:
-                self.set_visible(False)
-                return
-            self._hint(browsers_used[0].app_name)
-            self.set_visible(True)
+def extension_hint(browser_name: str) -> Gtk.Widget:
+    box = Gtk.Box(spacing=12)
+    box.add_css_class("hint")
+    icon = Gtk.Image.new_from_icon_name("web-browser-symbolic")
+    icon.set_pixel_size(22)
+    box.append(icon)
+    detail = _label(f"Add the Time Tracker extension to {browser_name} to see which "
+                    "websites this time went to.", "muted")
+    detail.set_wrap(True)
+    detail.set_hexpand(True)
+    box.append(detail)
+    button = Gtk.Button(label="Show me how", valign=Gtk.Align.CENTER)
+    button.add_css_class("soft")
+    button.connect("clicked", lambda b: open_help(b))
+    box.append(button)
+    return box
+
+
+class SitesList(Gtk.Box):
+    """The websites under one browser row."""
+
+    def __init__(self, browser_name: str, group: Optional[BrowserSites], show_all: bool, on_more):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.add_css_class("sites-under")
+        if group is None or not group.sites:
+            self.append(extension_hint(browser_name))
             return
-        self.append(_label("Websites", "section-title", "ink"))
-        for group in groups:
-            head = Gtk.Box(spacing=10)
-            head.add_css_class("browser-head")
-            icon = Gtk.Image.new_from_gicon(icon_for(group.app_id))
-            icon.set_pixel_size(20)
-            head.append(icon)
-            name = _label(group.app_name, "browser-name", "ink")
-            name.set_hexpand(True)
-            head.append(name)
-            head.append(_label(format_duration(group.seconds), "duration", "muted", xalign=1))
-            self.append(head)
-            colors = assign_colors([x.site for x in group.sites])
-            top = group.sites[0].seconds if group.sites else 0
-            open_all = group.app_id in self.expanded
-            shown = group.sites if open_all else group.sites[:SITES_SHOWN]
-            for item in shown:
-                self.append(site_row(item.site, item.seconds, top, colors[item.site]))
-            hidden = len(group.sites) - SITES_SHOWN
-            if hidden > 0:
-                label = "Show fewer sites" if open_all else f"Show {hidden} more site{'s' if hidden != 1 else ''}"
-                more = Gtk.Button(label=label, halign=Gtk.Align.START)
-                more.add_css_class("flat")
-                more.add_css_class("more")
-                more.connect("clicked", self._toggle, group)
-                self.append(more)
-        self.set_visible(True)
-
-    def _toggle(self, _button, group: BrowserSites):
-        if group.app_id in self.expanded:
-            self.expanded.discard(group.app_id)
-        else:
-            self.expanded.add(group.app_id)
-        self._last_toggle = group.app_id
-        if self.on_toggle:
-            self.on_toggle()
-
-    on_toggle = None
-
-    def _hint(self, browser_name: str) -> None:
-        box = Gtk.Box(spacing=14)
-        box.add_css_class("hint")
-        icon = Gtk.Image.new_from_icon_name("web-browser-symbolic")
-        icon.set_pixel_size(28)
-        box.append(icon)
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
-        text.append(_label("See time per website", "browser-name", "ink"))
-        detail = _label(f"Add the Time Tracker extension to {browser_name} to see which sites "
-                        "your browsing time goes to.", "muted")
-        detail.set_wrap(True)
-        text.append(detail)
-        box.append(text)
-        button = Gtk.Button(label="Show me how", valign=Gtk.Align.CENTER)
-        button.add_css_class("soft")
-        button.connect("clicked", self._open_help)
-        box.append(button)
-        self.append(box)
-
-    def _open_help(self, button):
-        window = button.get_root()
-        if hasattr(Gtk, "UriLauncher"):
-            Gtk.UriLauncher.new(WEBSITES_HELP).launch(window, None, None, None)
-        else:
-            Gtk.show_uri(window, WEBSITES_HELP, Gdk.CURRENT_TIME)
+        colors = assign_colors([x.site for x in group.sites])
+        top = group.sites[0].seconds
+        shown = group.sites if show_all else group.sites[:SITES_SHOWN]
+        for item in shown:
+            self.append(site_row(item.site, item.seconds, top, colors[item.site]))
+        hidden = len(group.sites) - SITES_SHOWN
+        if hidden > 0:
+            label = "Show fewer websites" if show_all else f"Show {hidden} more website{'s' if hidden != 1 else ''}"
+            more = Gtk.Button(label=label, halign=Gtk.Align.START)
+            more.add_css_class("flat")
+            more.add_css_class("more")
+            more.connect("clicked", lambda *_: on_more(group.app_id))
+            self.append(more)
 
 
 class StackedBar(Gtk.Grid):
@@ -591,18 +600,35 @@ class Window(Gtk.ApplicationWindow):
         self.set_titlebar(Gtk.Box(visible=False))
         header = Gtk.HeaderBar()
         header.add_css_class("glass-header")
-        self.prev_btn = self._round_button("go-previous-symbolic", "Earlier (Alt+Left)", lambda *_: self.move(-1))
-        self.next_btn = self._round_button("go-next-symbolic", "Later (Alt+Right)", lambda *_: self.move(1))
-        nav = Gtk.Box(spacing=6)
-        nav.append(self.prev_btn)
-        nav.append(self.next_btn)
-        header.pack_start(nav)
-        self.today_btn = Gtk.Button(label="Today", tooltip_text="Back to today (Alt+Home)")
-        self.today_btn.add_css_class("round")
-        self.today_btn.add_css_class("pill")
-        self.today_btn.connect("clicked", lambda *_: self.go_to(date.today()))
-        header.pack_start(self.today_btn)
 
+        # Left: one pill holding earlier / Today / later.
+        self.nav_group = Gtk.Box()
+        self.nav_group.add_css_class("pill-group")
+        self.prev_btn = self._seg_button("go-previous-symbolic", "Earlier (Alt+Left)", lambda *_: self.move(-1))
+        self.today_btn = Gtk.Button(label="Today", tooltip_text="Back to today (Alt+Home)")
+        self.today_btn.add_css_class("seg-btn")
+        self.today_btn.add_css_class("text")
+        self.today_btn.connect("clicked", lambda *_: self.go_to(date.today()))
+        self.next_btn = self._seg_button("go-next-symbolic", "Later (Alt+Right)", lambda *_: self.move(1))
+        for widget in (self.prev_btn, self.today_btn, self.next_btn):
+            self.nav_group.append(widget)
+        header.pack_start(self.nav_group)
+
+        # In Settings the left side is a Back button instead.
+        self.back_btn = Gtk.Button(tooltip_text="Back to your time (Esc)")
+        back_inner = Gtk.Box(spacing=6)
+        back_inner.append(Gtk.Image.new_from_icon_name("go-previous-symbolic"))
+        back_inner.append(Gtk.Label(label="Back"))
+        self.back_btn.set_child(back_inner)
+        self.back_btn.add_css_class("seg-btn")
+        self.back_btn.add_css_class("text")
+        self.back_btn.connect("clicked", lambda *_: self.close_settings())
+        self.back_group = Gtk.Box(visible=False)
+        self.back_group.add_css_class("pill-group")
+        self.back_group.append(self.back_btn)
+        header.pack_start(self.back_group)
+
+        # Middle: Day / Week, or the page title in Settings.
         switcher = Gtk.Box(spacing=2)
         switcher.add_css_class("switcher")
         self.day_toggle = Gtk.ToggleButton(label="Day", active=True)
@@ -613,20 +639,21 @@ class Window(Gtk.ApplicationWindow):
         self.week_toggle.connect("toggled", self._on_mode)
         switcher.append(self.day_toggle)
         switcher.append(self.week_toggle)
-        header.set_title_widget(switcher)
+        self.title_stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.title_stack.add_named(switcher, "switcher")
+        self.title_stack.add_named(_label("Settings", "page-title", "ink", xalign=0.5), "settings")
+        header.set_title_widget(self.title_stack)
 
-        menu = Gio.Menu()
-        menu.append("Pause tracking", "app.pause")
-        menu.append("Start tracking at login", "app.autostart")
-        menu.append("Match system style", "win.follow-system")
-        menu.append("Check for updates", "app.check-updates")
-        menu.append("About Time Tracker", "app.about")
-        menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu")
-        menu_btn.add_css_class("round")
-        header.pack_end(menu_btn)
-        self.theme_btn = self._round_button("weather-clear-night-symbolic", "Switch to dark mode",
-                                            lambda *_: self.toggle_theme())
-        header.pack_end(self.theme_btn)
+        # Right: light/dark and Settings, in one pill.
+        right = Gtk.Box()
+        right.add_css_class("pill-group")
+        self.theme_btn = self._seg_button("weather-clear-night-symbolic", "Switch to dark mode",
+                                          lambda *_: self.toggle_theme())
+        self.settings_btn = self._seg_button("emblem-system-symbolic", "Settings (Ctrl+,)",
+                                             lambda *_: self.open_settings())
+        right.append(self.theme_btn)
+        right.append(self.settings_btn)
+        header.pack_end(right)
         follow = Gio.SimpleAction.new("follow-system", None)
         follow.connect("activate", lambda *_: self.follow_system())
         self.add_action(follow)
@@ -672,10 +699,9 @@ class Window(Gtk.ApplicationWindow):
         list_card.append(self.empty_label)
         body.append(list_card)
 
-        self.websites = WebsitesCard()
-        self.websites.on_toggle = lambda: GLib.idle_add(self._refresh_idle)
-        body.append(self.websites)
         self._popover: Optional[LimitPopover] = None
+        self.expanded_browsers: set[str] = set()
+        self.all_sites: set[str] = set()
 
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         scroller.set_child(body)
@@ -698,10 +724,18 @@ class Window(Gtk.ApplicationWindow):
         pill.append(self.status_label)
         pill.append(self.status_action)
 
+        dashboard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        dashboard.append(scroller)
+        dashboard.append(pill)
+        self.settings_page = SettingsPage(self)
+        self.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
+                               transition_duration=220, vexpand=True)
+        self.pages.add_named(dashboard, "dashboard")
+        self.pages.add_named(self.settings_page, "settings")
+
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(header)
-        content.append(scroller)
-        content.append(pill)
+        content.append(self.pages)
 
         self.aurora = Aurora()
         overlay = Gtk.Overlay()
@@ -722,6 +756,12 @@ class Window(Gtk.ApplicationWindow):
             Gtk.ShortcutTrigger.parse_string("<Control><Shift>l"),
             Gtk.CallbackAction.new(lambda *_a: self.toggle_theme())))
         keys.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("<Control>comma"),
+            Gtk.CallbackAction.new(lambda *_a: (self.open_settings(), True)[1])))
+        keys.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("Escape"),
+            Gtk.CallbackAction.new(lambda *_a: self.close_settings())))
+        keys.add_shortcut(Gtk.Shortcut.new(
             Gtk.ShortcutTrigger.parse_string("<Alt>Home"),
             Gtk.CallbackAction.new(lambda *_a: self._shortcut_today())))
         self.add_controller(keys)
@@ -731,11 +771,33 @@ class Window(Gtk.ApplicationWindow):
         self.connect("close-request", self._on_close)
 
     @staticmethod
-    def _round_button(icon: str, tooltip: str, callback) -> Gtk.Button:
+    def _seg_button(icon: str, tooltip: str, callback) -> Gtk.Button:
         button = Gtk.Button(icon_name=icon, tooltip_text=tooltip)
-        button.add_css_class("round")
+        button.add_css_class("seg-btn")
+        button.update_property([Gtk.AccessibleProperty.LABEL], [tooltip.split(" (")[0]])
         button.connect("clicked", callback)
         return button
+
+    # --- settings page --------------------------------------------------
+    def open_settings(self) -> None:
+        self.settings_page.reload()
+        self.pages.set_visible_child_name("settings")
+        self.title_stack.set_visible_child_name("settings")
+        self.nav_group.set_visible(False)
+        self.back_group.set_visible(True)
+        self.settings_btn.set_sensitive(False)
+
+    def close_settings(self) -> bool:
+        if self.pages.get_visible_child_name() != "settings":
+            return False
+        self.pages.set_visible_child_name("dashboard")
+        self.title_stack.set_visible_child_name("switcher")
+        self.back_group.set_visible(False)
+        self.nav_group.set_visible(True)
+        self.settings_btn.set_sensitive(True)
+        self._shown_key = None  # limits may have changed
+        self.refresh()
+        return True
 
     # --- light / dark --------------------------------------------------
     def apply_theme(self, dark: bool) -> None:
@@ -807,7 +869,7 @@ class Window(Gtk.ApplicationWindow):
         key = (tuple(days), tuple((t.app_id, t.app_name, round(t.seconds / 60)) for t in totals),
                tuple(sorted(limits.items())),
                tuple((b.app_id, tuple((x.site, round(x.seconds / 60)) for x in b.sites)) for b in sites),
-               tuple(sorted(self.websites.expanded)))
+               tuple(sorted(self.all_sites)))
         if key == self._shown_key:
             return
         self._shown_key = key
@@ -817,14 +879,36 @@ class Window(Gtk.ApplicationWindow):
         all_seconds = sum(t.seconds for t in totals)
         top = totals[0].seconds if totals else 0
         colors = assign_colors([t.app_id for t in totals])
+        site_groups = {b.app_id: b for b in sites}
         for t in totals:
             limit = limits.get(t.app_id, (None, None))[1]
             row = Gtk.ListBoxRow(activatable=True)
-            row.set_child(app_row(t, top, all_seconds, colors[t.app_id], limit))
             row.app_total = t
+            is_browser = (t.app_id in site_groups
+                          or browsers.browser_key_for_app(t.app_id, t.app_name) is not None)
+            if is_browser:
+                open_ = t.app_id in self.expanded_browsers
+                inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                line = app_row(t, top, all_seconds, colors[t.app_id], limit, expanded=open_)
+                inner.append(line)
+                revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+                                        transition_duration=180, reveal_child=open_)
+                revealer.set_child(SitesList(t.app_name, site_groups.get(t.app_id),
+                                             t.app_id in self.all_sites, self._toggle_all_sites))
+                inner.append(revealer)
+                row.set_child(inner)
+                row.revealer = revealer
+                row.chevron = line.chevron
+                # Only the browser's own line opens and closes the list, so
+                # clicks on the websites under it don't fold it away.
+                row.set_activatable(False)
+                click = Gtk.GestureClick()
+                click.connect("released", lambda *_a, r=row: self._toggle_browser(r))
+                line.add_controller(click)
+                line.set_cursor_from_name("pointer")
+            else:
+                row.set_child(app_row(t, top, all_seconds, colors[t.app_id], limit))
             self.listbox.append(row)
-        browsers_used = [t for t in totals if browsers.browser_key_for_app(t.app_id, t.app_name)]
-        self.websites.show(sites, browsers_used)
         # Same period: keep the scroll position. New period: start at the top.
         target = position if key[0] == getattr(self, "_last_days", None) else 0
         GLib.idle_add(lambda: (adjustment.set_value(target), GLib.SOURCE_REMOVE)[1])
@@ -911,9 +995,29 @@ class Window(Gtk.ApplicationWindow):
         return GLib.SOURCE_CONTINUE
 
     # --- daily limits -------------------------------------------------
+    def _toggle_browser(self, row) -> None:
+        """Show or hide a browser's websites under its row."""
+        open_ = not row.revealer.get_reveal_child()
+        row.revealer.set_reveal_child(open_)
+        row.chevron.set_from_icon_name("pan-down-symbolic" if open_ else "pan-end-symbolic")
+        if open_:
+            self.expanded_browsers.add(row.app_total.app_id)
+        else:
+            self.expanded_browsers.discard(row.app_total.app_id)
+
+    def _toggle_all_sites(self, app_id: str) -> None:
+        if app_id in self.all_sites:
+            self.all_sites.discard(app_id)
+        else:
+            self.all_sites.add(app_id)
+        GLib.idle_add(self._refresh_idle)
+
     def _on_row_activated(self, _listbox, row):
         total: AppTotal = getattr(row, "app_total", None)
         if total is None:
+            return
+        if getattr(row, "revealer", None) is not None:
+            self._toggle_browser(row)
             return
         current = self.store.limits().get(total.app_id, (None, None))[1]
 
@@ -941,6 +1045,198 @@ class Window(Gtk.ApplicationWindow):
     def _on_close(self, *_):
         GLib.source_remove(self._timer)
         return False
+
+
+class SettingsPage(Gtk.ScrolledWindow):
+    """Tracking, appearance, daily limits, websites and updates."""
+
+    def __init__(self, window: "Window"):
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.window = window
+        self.store = window.store
+        self.app = window.app
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
+                            margin_top=6, margin_bottom=18, margin_start=18, margin_end=18)
+        self.set_child(self.body)
+
+        # Tracking
+        tracking = self._section("Tracking")
+        tracking.append(self._switch_row("Pause tracking", "Stop recording until you turn this off.",
+                                         "app.pause"))
+        tracking.append(self._switch_row("Start tracking at login",
+                                         "Record your time from the moment you log in.", "app.autostart"))
+
+        # Appearance
+        appearance = self._section("Appearance")
+        row = self._row("Style", "Light, dark, or the same as GNOME.")
+        modes = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
+        modes.add_css_class("switcher")
+        self.mode_buttons = {}
+        first = None
+        for key, label in (("light", "Light"), ("dark", "Dark"), ("", "System")):
+            button = Gtk.ToggleButton(label=label, group=first)
+            first = first or button
+            button.connect("toggled", self._on_style, key)
+            modes.append(button)
+            self.mode_buttons[key] = button
+        row.append(modes)
+        appearance.append(row)
+
+        # Daily limits
+        self.limits_box = self._section("Daily limits")
+        self.limits_intro = _label("Set how long you want to spend in an app each day. You get a "
+                                   "reminder 5 minutes before the limit and when you reach it.",
+                                   "muted", "section-intro")
+        self.limits_intro.set_wrap(True)
+        self.limits_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        # Websites
+        websites = self._section("Websites")
+        row = self._row("Browser extension",
+                        "Add it to each browser to see time per website under that browser.")
+        help_btn = Gtk.Button(label="Show me how", valign=Gtk.Align.CENTER)
+        help_btn.add_css_class("soft")
+        help_btn.connect("clicked", lambda b: open_help(b))
+        row.append(help_btn)
+        websites.append(row)
+
+        # Updates and about
+        updates = self._section("Updates")
+        row = self._row(f"Time Tracker {__version__}", "")
+        self.update_note = row.subtitle
+        self.check_btn = Gtk.Button(label="Check for updates", valign=Gtk.Align.CENTER)
+        self.check_btn.add_css_class("soft")
+        self.check_btn.connect("clicked", self._on_check)
+        row.append(self.check_btn)
+        updates.append(row)
+        row = self._row("Source code", "github.com/Sedki7/linux-time-tracker")
+        gh = Gtk.Button(label="Open", valign=Gtk.Align.CENTER)
+        gh.add_css_class("soft")
+        gh.connect("clicked", lambda b: open_help(b, "https://github.com/Sedki7/linux-time-tracker"))
+        row.append(gh)
+        updates.append(row)
+
+    # --- building blocks ------------------------------------------------
+    def _section(self, title: str) -> Gtk.Box:
+        self.body.append(_label(title, "section-heading", "ink"))
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        card.add_css_class("glass")
+        card.add_css_class("settings-card")
+        self.body.append(card)
+        return card
+
+    def _row(self, title: str, subtitle: str) -> Gtk.Box:
+        row = Gtk.Box(spacing=12)
+        row.add_css_class("settings-row")
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True,
+                       valign=Gtk.Align.CENTER)
+        text.append(_label(title, "row-title", "ink"))
+        sub = _label(subtitle, "row-subtitle", "muted")
+        sub.set_wrap(True)
+        sub.set_visible(bool(subtitle))
+        text.append(sub)
+        row.append(text)
+        row.subtitle = sub
+        return row
+
+    def _switch_row(self, title: str, subtitle: str, action: str) -> Gtk.Box:
+        row = self._row(title, subtitle)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        switch.set_action_name(action)
+        row.append(switch)
+        return row
+
+    # --- behaviour --------------------------------------------------------
+    def reload(self) -> None:
+        saved = self.store.get_meta("theme", "") or ""
+        self._loading = True
+        self.mode_buttons.get(saved, self.mode_buttons[""]).set_active(True)
+        self._loading = False
+        self._fill_limits()
+
+    def _on_style(self, button, key: str) -> None:
+        if not button.get_active() or getattr(self, "_loading", False):
+            return
+        if key:
+            self.store.set_meta("theme", key)
+            self.window.apply_theme(key == "dark")
+        else:
+            self.window.follow_system()
+
+    def _fill_limits(self) -> None:
+        _clear(self.limits_box)
+        self.limits_box.append(self.limits_intro)
+        limits = self.store.limits()
+        apps = self.store.known_apps(time.time() - 30 * 86400)
+        known = {a for a, _ in apps}
+        # Apps with a limit come first, then everything used in the last 30 days.
+        rows = [(a, limits[a][0]) for a in limits if a not in known] + apps
+        rows.sort(key=lambda r: (r[0] not in limits,))
+        if not rows:
+            self.limits_box.append(_label("Apps you use show up here.", "muted", "settings-row"))
+            return
+        today_t0, today_t1 = day_bounds(date.today())
+        for app_id, name in rows:
+            limit = limits.get(app_id, (None, None))[1]
+            row = Gtk.Box(spacing=12)
+            row.add_css_class("settings-row")
+            icon = Gtk.Image.new_from_gicon(icon_for(app_id))
+            icon.set_pixel_size(28)
+            row.append(icon)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True,
+                           valign=Gtk.Align.CENTER)
+            title = _label(name, "row-title", "ink")
+            title.set_ellipsize(Pango.EllipsizeMode.END)
+            text.append(title)
+            used = self.store.app_seconds_between(app_id, today_t0, today_t1)
+            if limit:
+                note = f"{format_duration(limit)} a day, {format_duration(used)} used today"
+                sub = _label(note, "row-subtitle", "over" if used >= limit else "muted")
+            else:
+                sub = _label("No limit", "row-subtitle", "muted")
+            text.append(sub)
+            row.append(text)
+            button = Gtk.Button(label="Change" if limit else "Set limit", valign=Gtk.Align.CENTER)
+            button.add_css_class("soft")
+            button.connect("clicked", self._edit_limit, app_id, name, limit)
+            row.append(button)
+            self.limits_box.append(row)
+
+    def _edit_limit(self, button, app_id: str, name: str, limit: Optional[float]) -> None:
+        def save(seconds: int):
+            self.store.set_limit(app_id, name, seconds)
+
+        def remove():
+            self.store.remove_limit(app_id)
+
+        popover = LimitPopover(name, limit, save, remove)
+        popover.set_parent(button)
+
+        def closed(p):
+            def later():
+                p.unparent()
+                self._fill_limits()
+                return GLib.SOURCE_REMOVE
+            GLib.idle_add(later)
+
+        popover.connect("closed", closed)
+        popover.popup()
+
+    def _on_check(self, *_):
+        self.check_btn.set_sensitive(False)
+        self.update_note.set_label("Checking…")
+        self.update_note.set_visible(True)
+
+        def done(info):
+            self.check_btn.set_sensitive(True)
+            if info.available:
+                n = info.behind
+                self.update_note.set_label(f"A new version is ready ({n} change{'s' if n != 1 else ''}). "
+                                           "Go back to install it from the card at the top.")
+            else:
+                self.update_note.set_label(info.error or "You have the latest version.")
+
+        self.app.check_updates(manual=False, callback=done)
 
 
 class UpdateCard(Gtk.Box):
@@ -1115,22 +1411,24 @@ class TrackerApp(Gtk.Application):
         self.set_accels_for_action("window.close", ["<Ctrl>w"])
 
     # --- updates --------------------------------------------------------
-    def check_updates(self, manual: bool) -> None:
-        if self._checking:
+    def check_updates(self, manual: bool, callback=None) -> None:
+        if self._checking and callback is None:
             return
         self._checking = True
 
         def work():
             info = updater.check()
-            GLib.idle_add(self._show_update, info, manual)
+            GLib.idle_add(self._show_update, info, manual, callback)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def _show_update(self, info, manual: bool) -> bool:
+    def _show_update(self, info, manual: bool, callback=None) -> bool:
         self._checking = False
         win = self.get_active_window()
         if win is not None:
             win.update_card.show_info(info, manual)
+        if callback is not None:
+            callback(info)
         return GLib.SOURCE_REMOVE
 
     def restart(self) -> bool:

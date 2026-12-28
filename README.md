@@ -5,7 +5,7 @@ application has focus, and a GTK 4 dashboard shows your time per app for any day
 Everything stays on your computer in a local SQLite file.
 
 <p align="center">
-  <img src="docs/screenshot-day.png" width="300" alt="Day view in light mode: total time, a bar of how the day was split, and time per app">
+  <img src="docs/screenshot-day.png" width="300" alt="Day view in light mode: total time, time per app, and Firefox opened to show its websites">
   <img src="docs/screenshot-week.png" width="300" alt="Week view: a bar per day and time per app">
   <img src="docs/screenshot-dark.png" width="300" alt="Day view in dark mode">
 </p>
@@ -16,18 +16,20 @@ Everything stays on your computer in a local SQLite file.
 - A frosted-glass window with soft rounded corners, over a blurred glow drawn in the colors of
   the apps you used most, so the background itself shows how your day went. It follows
   GNOME's light or dark style, or the sun and moon button in the header
+- A **Settings** page (the gear in the header) for daily limits, light or dark style, pausing,
+  starting at login and updates
 - Time per app for today, any past day, or a whole week, with a bar per day and one bar that
   shows how the time was split between apps
 - **Time per website, for each browser** (Firefox, Chrome, Brave, Edge, Chromium, Vivaldi) with a
-  small browser extension. See [Websites](#websites)
-- **Daily time limits per app**: click an app to set one. You get a reminder 5 minutes before the
+  small browser extension: click a browser in the list to see its websites. See [Websites](#websites)
+- **Daily time limits per app**: set them in Settings, or click an app to set one. You get a reminder 5 minutes before the
   limit, another when you reach it, and one every 10 minutes while you keep going. See
   [Daily limits](#daily-limits)
 - Works on **GNOME (Wayland and X11)**, **any X11 desktop**, **Sway** and **Hyprland**
 - **Idle detection**: after 5 minutes without keyboard or mouse input, time stops counting,
   and the idle minutes are taken back off the app
 - The locked screen and suspend don't count
-- **Start at login** from the menu, plus **Pause tracking** when you want a break from it
+- **Start at login** from Settings, plus **Pause tracking** when you want a break from it
 - App names and icons come from your installed `.desktop` files (Snap and Flatpak included)
 - **Updates from inside the app**: an **Update now** button appears when a new version is out.
   See [Updating](#updating)
@@ -83,19 +85,26 @@ On Fedora, install `python3-gobject gtk4 xprop` instead of the apt packages.
 
 In the dashboard, use the arrows (or Alt+Left and Alt+Right) to move between days or weeks,
 **Day / Week** to switch views, and click a day's bar in the week view to open that day. Alt+Home
-goes back to today. The sun and moon button switches between light and dark mode
-(Ctrl+Shift+L) and remembers your choice; **Match system style** in the menu goes back to
-following GNOME. The pill at the bottom shows whether tracking is running, with a **Resume**
-button when it's paused. The menu also has **Pause tracking**, **Start tracking at login** and
-**Check for updates**.
+goes back to today. Click a browser in the list to open its websites underneath it, and click it
+again to close them. The moon (or sun) button switches between light and dark mode
+(Ctrl+Shift+L) and remembers your choice. The pill at the bottom shows whether tracking is
+running, with a **Resume** button when it's paused.
+
+The gear button (Ctrl+,) opens **Settings**, and **Back** or Escape closes it:
+
+<p align="center"><img src="docs/screenshot-settings.png" width="300" alt="Settings page: tracking switches, light, dark or system style, and daily limits per app"></p>
+
+- **Tracking**: pause tracking, and start tracking at login
+- **Appearance**: Light, Dark, or System to follow GNOME
+- **Daily limits**: every app you used in the last 30 days, with **Set limit** or **Change**
+- **Websites**: how to add the browser extension
+- **Updates**: the version you have, and **Check for updates**
 
 `LINUX_TIME_TRACKER_THEME=dark` (or `light`) forces one mode, whatever the button says.
 
 Your history lives in `~/.local/share/linux-time-tracker/usage.db`.
 
 ## Websites
-
-<p align="center"><img src="docs/screenshot-websites.png" width="340" alt="Websites card: time per site, grouped by browser"></p>
 
 The app can't see inside a browser on its own, so a small extension tells it which site the active
 tab is on. It only shares the site's name (like `github.com`), never the full address or the page
@@ -122,7 +131,8 @@ on [addons.mozilla.org](https://addons.mozilla.org/developers/) as an unlisted a
 isn't published), or use Firefox Developer Edition or Nightly with `xpinstall.signatures.required`
 set to `false` in `about:config`.
 
-The dashboard shows a **Websites** card under your apps, one group per browser. In the terminal,
+In the dashboard, a browser with websites has a small arrow next to its time: click the browser
+to see its websites underneath it, with the time on each. In the terminal,
 `linux-time-tracker report` lists them too. Time on a browser's own pages (new tab, settings)
 counts for the browser but not for any website.
 
@@ -131,9 +141,9 @@ other programs, so websites aren't tracked there.
 
 ## Daily limits
 
-<p align="center"><img src="docs/screenshot-limits.png" width="340" alt="Day view with a limit: Discord shown 22 minutes over its 30 minute limit"></p>
-
-Click any app in the list to set its daily limit, or to remove it. The app's bar then fills up
+Open **Settings** (the gear in the header) and use **Set limit** next to an app, or **Change**
+to edit or remove one. You can also click an app in the dashboard. The list in Settings shows
+every app you used in the last 30 days, with the limit and how much of it you've used today. The app's bar then fills up
 towards the limit, and the line under its time says how much of the limit you've used, or how far
 over it you are. Limits reset at midnight.
 
@@ -237,7 +247,7 @@ python3 -m linux_time_tracker --db /tmp/demo.db gui
 **From the app:** when a new version is on GitHub, a card at the top of the window says
 "A new version of Time Tracker is ready", with what changed. Click **Update now**: the app
 downloads it, reinstalls itself and restarts, keeping your history, limits and settings. It checks
-when it opens and every 6 hours; **Check for updates** in the menu checks right away.
+when it opens and every 6 hours; **Check for updates** in Settings checks right away.
 
 **From the terminal**, in the folder you cloned:
 
