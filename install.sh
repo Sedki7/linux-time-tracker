@@ -2,13 +2,16 @@
 # Installs Linux Time Tracker for the current user (no sudo needed).
 #   ./install.sh                 install the app, extension and login autostart
 #   ./install.sh --no-autostart  same, but don't start tracking at login
+#   ./install.sh --update        reinstall after git pull, keeping your settings
 set -euo pipefail
 
 AUTOSTART=1
+UPDATE=0
 for arg in "$@"; do
   case "$arg" in
     --no-autostart) AUTOSTART=0 ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    --update) UPDATE=1; AUTOSTART=keep ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 1 ;;
   esac
 done
@@ -53,6 +56,8 @@ export PYTHONPATH="$PREFIX\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m linux_time_tracker "\$@"
 SH
 chmod +x "$LAUNCHER"
+# Remember where the source is, so the app can update itself from it.
+printf '%s\n' "$SRC" > "$DATA_HOME/linux-time-tracker/source"
 
 # Browser extension + native messaging host (time per website).
 HOST="$DATA_HOME/linux-time-tracker/native-host"
@@ -98,6 +103,16 @@ fi
 if [ "$AUTOSTART" = 1 ]; then
   "$LAUNCHER" autostart enable >/dev/null
   echo "Tracking will start automatically when you log in."
+fi
+
+if [ "$UPDATE" = 1 ]; then
+  # Restart the tracker so it runs the new code (the dashboard restarts itself).
+  if pkill -f "linux_time_tracker daemon" 2>/dev/null; then
+    sleep 1
+    setsid -f "$LAUNCHER" daemon >/dev/null 2>&1 < /dev/null || true
+  fi
+  echo "Updated."
+  exit 0
 fi
 
 echo

@@ -192,6 +192,26 @@ def _cmd_browser_setup(args) -> int:
     return 0
 
 
+def _cmd_update(args) -> int:
+    from . import updater
+
+    info = updater.check()
+    if info.error:
+        print(info.error, file=sys.stderr)
+        return 1
+    if not info.available:
+        print(f"You have the latest version ({__version__}).")
+        return 0
+    print(f"{info.behind} new change{'s' if info.behind != 1 else ''}:")
+    for line in info.changes:
+        print(f"  - {line}")
+    if args.check:
+        return 0
+    ok, message = updater.apply()
+    print(message)
+    return 0 if ok else 1
+
+
 def _cmd_pause(args, value: str) -> int:
     from .db import Store
 
@@ -228,6 +248,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("pause", help="pause tracking")
     sub.add_parser("resume", help="resume tracking")
 
+    up = sub.add_parser("update", help="download and install a new version, if there is one")
+    up.add_argument("--check", action="store_true", help="only say whether one is ready")
+
     lim = sub.add_parser("limit", help="daily time limits per app")
     lim.add_argument("action", choices=["set", "remove", "list"])
     lim.add_argument("app", nargs="?", help="app name or id, e.g. firefox")
@@ -263,6 +286,7 @@ def main(argv=None) -> int:
         "status": _cmd_status,
         "autostart": _cmd_autostart,
         "limit": _cmd_limit,
+        "update": _cmd_update,
         "browser-setup": _cmd_browser_setup,
         "pause": lambda a: _cmd_pause(a, "1"),
         "resume": lambda a: _cmd_pause(a, "0"),

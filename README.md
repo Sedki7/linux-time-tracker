@@ -15,7 +15,7 @@ Everything stays on your computer in a local SQLite file.
 
 - A frosted-glass window with soft rounded corners, over a blurred glow drawn in the colors of
   the apps you used most, so the background itself shows how your day went. It follows
-  GNOME's light or dark style
+  GNOME's light or dark style, or the sun and moon button in the header
 - Time per app for today, any past day, or a whole week, with a bar per day and one bar that
   shows how the time was split between apps
 - **Time per website, for each browser** (Firefox, Chrome, Brave, Edge, Chromium, Vivaldi) with a
@@ -29,6 +29,8 @@ Everything stays on your computer in a local SQLite file.
 - The locked screen and suspend don't count
 - **Start at login** from the menu, plus **Pause tracking** when you want a break from it
 - App names and icons come from your installed `.desktop` files (Snap and Flatpak included)
+- **Updates from inside the app**: an **Update now** button appears when a new version is out.
+  See [Updating](#updating)
 - A command line report, with JSON output for your own scripts
 - Only app names, website names and times are stored: no window titles, page addresses or
   screenshots, and nothing is sent anywhere
@@ -73,6 +75,7 @@ On Fedora, install `python3-gobject gtk4 xprop` instead of the apt packages.
 | `linux-time-tracker report --yesterday` / `--date 2026-12-24` | Another day |
 | `linux-time-tracker report --week --json` | The whole week as JSON, websites and limits included |
 | `linux-time-tracker limit set discord 30m` | Set a daily limit (also `limit list`, `limit remove`) |
+| `linux-time-tracker update` | Install a new version, if there is one (`--check` to only look) |
 | `linux-time-tracker status` | Which backend works here, and what has focus right now |
 | `linux-time-tracker pause` / `resume` | Pause or resume tracking |
 | `linux-time-tracker autostart enable` / `disable` | Start the tracker at login, or stop doing so |
@@ -80,10 +83,13 @@ On Fedora, install `python3-gobject gtk4 xprop` instead of the apt packages.
 
 In the dashboard, use the arrows (or Alt+Left and Alt+Right) to move between days or weeks,
 **Day / Week** to switch views, and click a day's bar in the week view to open that day. Alt+Home
-goes back to today. The pill at the bottom shows whether tracking is running, with a **Resume**
-button when it's paused. The menu has **Pause tracking** and **Start tracking at login**.
+goes back to today. The sun and moon button switches between light and dark mode
+(Ctrl+Shift+L) and remembers your choice; **Match system style** in the menu goes back to
+following GNOME. The pill at the bottom shows whether tracking is running, with a **Resume**
+button when it's paused. The menu also has **Pause tracking**, **Start tracking at login** and
+**Check for updates**.
 
-To force light or dark mode, start it with `LINUX_TIME_TRACKER_THEME=dark` (or `light`).
+`LINUX_TIME_TRACKER_THEME=dark` (or `light`) forces one mode, whatever the button says.
 
 Your history lives in `~/.local/share/linux-time-tracker/usage.db`.
 
@@ -221,8 +227,39 @@ python3 -m linux_time_tracker --db /tmp/demo.db gui
 | `linux_time_tracker/colors.py` | Each app's color for its bar and the background glow |
 | `linux_time_tracker/browsers.py` | Website tracking: native messaging host and browser matching |
 | `linux_time_tracker/limits.py` | Daily limits and reminders |
+| `linux_time_tracker/updater.py` | Checking for and installing new versions |
 | `browser-extension/` | The browser extension (Firefox and Chrome-based browsers) |
 | `gnome-extension*/` | The GNOME Shell companion extension |
+
+## Updating
+
+**From the app:** when a new version is on GitHub, a card at the top of the window says
+"A new version of Time Tracker is ready", with what changed. Click **Update now**: the app
+downloads it, reinstalls itself and restarts, keeping your history, limits and settings. It checks
+when it opens and every 6 hours; **Check for updates** in the menu checks right away.
+
+**From the terminal**, in the folder you cloned:
+
+```bash
+git pull
+./install.sh --update
+```
+
+or simply `linux-time-tracker update` (add `--check` to only see what's new).
+
+A few things to know:
+
+- The app updates from the folder you ran `install.sh` in, so keep that folder. If you move it,
+  run `./install.sh` again from its new place.
+- The repository is private, so git needs to be able to sign in to GitHub without asking you a
+  question: clone with SSH, or run `gh auth setup-git` once if you use the GitHub CLI. If it can't,
+  the app says it couldn't reach GitHub and changes nothing.
+- If you've edited files in that folder, the app won't update over your changes; it tells you to
+  commit or undo them first.
+- Installed before the update button existed? Run `git pull` and `./install.sh --update` once by
+  hand; after that the button takes care of it.
+- A new browser extension version needs a click on the reload icon on your browser's extensions
+  page. A new GNOME extension version loads the next time you log in.
 
 ## Uninstall
 

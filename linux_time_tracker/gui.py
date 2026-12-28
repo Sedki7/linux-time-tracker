@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -21,7 +22,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, __version__, autostart, browsers, paths  # noqa: E402
+from . import APP_ID, __version__, autostart, browsers, paths, updater  # noqa: E402
 from .colors import PALETTE, assign_colors, share_columns  # noqa: E402
 from .daemon import is_running  # noqa: E402
 from .db import Store  # noqa: E402
@@ -37,6 +38,7 @@ from .report import (  # noqa: E402
 )
 
 REFRESH_SECONDS = 5
+UPDATE_CHECK_SECONDS = 6 * 3600
 BAR_HEIGHT = 120
 SITES_SHOWN = 6
 WEBSITES_HELP = "https://github.com/Sedki7/linux-time-tracker#websites"
@@ -179,6 +181,10 @@ window.ltt.dark progressbar.site-bar trough { background-color: alpha(white, 0.0
 progressbar.site-bar progress { margin: 0; min-width: 0; min-height: 4px; border-radius: 999px; border: none; }
 button.more { border-radius: 999px; margin: 4px 8px 6px 8px; }
 .hint { padding: 16px 18px; }
+
+/* ---- update card ------------------------------------------------- */
+.update-card { padding: 16px 18px; }
+.update-title { font-size: 15px; font-weight: 700; }
 """ + _palette_css()
 
 _icon_cache: dict[str, Gio.Icon] = {}
@@ -206,11 +212,18 @@ def icon_for(app_id: str) -> Gio.Icon:
     return icon
 
 
-def prefers_dark() -> bool:
-    """Follow GNOME's light/dark setting, unless LINUX_TIME_TRACKER_THEME says otherwise."""
+def prefers_dark(saved: str = "") -> bool:
+    """Dark or light: LINUX_TIME_TRACKER_THEME wins, then the choice made with the
+    header button (``saved``), then GNOME's own light/dark setting."""
     forced = os.environ.get("LINUX_TIME_TRACKER_THEME", "").lower()
     if forced in ("dark", "light"):
         return forced == "dark"
+    if saved in ("dark", "light"):
+        return saved == "dark"
+    return system_prefers_dark()
+
+
+def system_prefers_dark() -> bool:
     try:
         source = Gio.SettingsSchemaSource.get_default()
         if source and source.lookup("org.gnome.desktop.interface", True):
@@ -570,9 +583,6 @@ class Window(Gtk.ApplicationWindow):
         self.day = date.today()
         self.set_default_size(560, 780)
         self.add_css_class("ltt")
-        if prefers_dark():
-            self.add_css_class("dark")
-            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         self.connect("notify::maximized", self._on_state)
         self.connect("notify::fullscreened", self._on_state)
 
@@ -604,14 +614,26 @@ class Window(Gtk.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Pause tracking", "app.pause")
         menu.append("Start tracking at login", "app.autostart")
+        menu.append("Match system style", "win.follow-system")
+        menu.append("Check for updates", "app.check-updates")
         menu.append("About Time Tracker", "app.about")
         menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu")
         menu_btn.add_css_class("round")
         header.pack_end(menu_btn)
+        self.theme_btn = self._round_button("weather-clear-night-symbolic", "Switch to dark mode",
+                                            lambda *_: self.toggle_theme())
+        header.pack_end(self.theme_btn)
+        follow = Gio.SimpleAction.new("follow-system", None)
+        follow.connect("activate", lambda *_: self.follow_system())
+        self.add_action(follow)
+        self.apply_theme(prefers_dark(self.store.get_meta("theme", "") or ""))
 
         # Content: hero card, chart (week), app list, status pill.
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
                        margin_top=6, margin_bottom=18, margin_start=18, margin_end=18)
+
+        self.update_card = UpdateCard(app)
+        body.append(self.update_card)
 
         hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         hero.add_css_class("glass")
@@ -693,6 +715,9 @@ class Window(Gtk.ApplicationWindow):
                 Gtk.ShortcutTrigger.parse_string(accel),
                 Gtk.CallbackAction.new(lambda *_a, s=step: self._shortcut_move(s))))
         keys.add_shortcut(Gtk.Shortcut.new(
+            Gtk.ShortcutTrigger.parse_string("<Control><Shift>l"),
+            Gtk.CallbackAction.new(lambda *_a: self.toggle_theme())))
+        keys.add_shortcut(Gtk.Shortcut.new(
             Gtk.ShortcutTrigger.parse_string("<Alt>Home"),
             Gtk.CallbackAction.new(lambda *_a: self._shortcut_today())))
         self.add_controller(keys)
@@ -707,6 +732,31 @@ class Window(Gtk.ApplicationWindow):
         button.add_css_class("round")
         button.connect("clicked", callback)
         return button
+
+    # --- light / dark --------------------------------------------------
+    def apply_theme(self, dark: bool) -> None:
+        self.dark = dark
+        if dark:
+            self.add_css_class("dark")
+        else:
+            self.remove_css_class("dark")
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", dark)
+        # The icon shows the mode you'd switch to.
+        self.theme_btn.set_icon_name("weather-clear-symbolic" if dark else "weather-clear-night-symbolic")
+        self.theme_btn.set_tooltip_text("Switch to light mode (Ctrl+Shift+L)" if dark
+                                        else "Switch to dark mode (Ctrl+Shift+L)")
+        self.theme_btn.update_property([Gtk.AccessibleProperty.LABEL],
+                                       ["Switch to light mode" if dark else "Switch to dark mode"])
+
+    def toggle_theme(self) -> bool:
+        dark = not self.dark
+        self.store.set_meta("theme", "dark" if dark else "light")
+        self.apply_theme(dark)
+        return True
+
+    def follow_system(self) -> None:
+        self.store.set_meta("theme", "")
+        self.apply_theme(prefers_dark(""))
 
     def _shortcut_move(self, step: int) -> bool:
         self.move(step)
@@ -888,12 +938,100 @@ class Window(Gtk.ApplicationWindow):
         return False
 
 
+class UpdateCard(Gtk.Box):
+    """Shows up when a new version is waiting on GitHub."""
+
+    def __init__(self, app: "TrackerApp"):
+        super().__init__(spacing=14)
+        self.app = app
+        self.add_css_class("glass")
+        self.add_css_class("update-card")
+        icon = Gtk.Image.new_from_icon_name("software-update-available-symbolic")
+        icon.set_pixel_size(28)
+        icon.set_valign(Gtk.Align.CENTER)
+        self.append(icon)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+        self.title = _label("", "update-title", "ink")
+        self.title.set_wrap(True)
+        self.detail = _label("", "muted")
+        self.detail.set_wrap(True)
+        text.append(self.title)
+        text.append(self.detail)
+        self.append(text)
+        buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
+        self.action = Gtk.Button(label="Update now")
+        self.action.add_css_class("soft")
+        self.action.add_css_class("suggested-action")
+        self.action.connect("clicked", self._on_action)
+        self.later = Gtk.Button(label="Later")
+        self.later.add_css_class("soft")
+        self.later.add_css_class("flat")
+        self.later.connect("clicked", lambda *_: self.set_visible(False))
+        buttons.append(self.action)
+        buttons.append(self.later)
+        self.append(buttons)
+        self.mode = "hidden"
+        self.set_visible(False)
+
+    def show_info(self, info: "updater.UpdateInfo", manual: bool) -> None:
+        if info.available:
+            n = info.behind
+            self.title.set_label("A new version of Time Tracker is ready")
+            changes = info.changes[:3]
+            extra = f" and {n - len(changes)} more" if n > len(changes) else ""
+            self.detail.set_label("What's new: " + "; ".join(changes) + extra if changes else
+                                  f"{n} change{'s' if n != 1 else ''} since your version.")
+            self.action.set_label("Update now")
+            self.action.set_sensitive(True)
+            self.action.set_visible(True)
+            self.later.set_visible(True)
+            self.mode = "available"
+            self.set_visible(True)
+        elif manual:
+            self.title.set_label("You have the latest version" if not info.error else "Couldn't check for updates")
+            self.detail.set_label(info.error or f"Time Tracker {__version__} is up to date.")
+            self.action.set_visible(False)
+            self.later.set_label("OK")
+            self.later.set_visible(True)
+            self.mode = "message"
+            self.set_visible(True)
+
+    def _on_action(self, *_):
+        self.action.set_sensitive(False)
+        self.action.set_label("Updating…")
+        self.later.set_visible(False)
+        self.detail.set_label("Downloading and installing. This takes a few seconds.")
+
+        def work():
+            ok, message = updater.apply()
+            GLib.idle_add(self._done, ok, message)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _done(self, ok: bool, message: str) -> bool:
+        if ok:
+            self.title.set_label("Updated")
+            self.detail.set_label("Restarting Time Tracker with the new version…")
+            self.action.set_visible(False)
+            GLib.timeout_add(1200, self.app.restart)
+        else:
+            self.title.set_label("The update didn't finish")
+            self.detail.set_label(message)
+            self.action.set_label("Try again")
+            self.action.set_sensitive(True)
+            self.later.set_label("Close")
+            self.later.set_visible(True)
+        return GLib.SOURCE_REMOVE
+
+
 class TrackerApp(Gtk.Application):
     def __init__(self, db_path: Optional[str] = None):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.db_path = db_path
         self.store = Store(db_path or paths.default_db_path())
         self._spawned_at = 0.0
+        self.restart_requested = False
+        self._checking = False
 
     # --- tracker process ----------------------------------------------
     def daemon_command(self) -> list[str]:
@@ -958,11 +1096,49 @@ class TrackerApp(Gtk.Application):
         about.connect("activate", self._on_about)
         self.add_action(about)
 
+        check = Gio.SimpleAction.new("check-updates", None)
+        check.connect("activate", lambda *_: self.check_updates(manual=True))
+        self.add_action(check)
+        if updater.source_dir() is not None:
+            GLib.timeout_add_seconds(5, lambda: (self.check_updates(False), GLib.SOURCE_REMOVE)[1])
+            GLib.timeout_add_seconds(UPDATE_CHECK_SECONDS, lambda: (self.check_updates(False), True)[1])
+
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
         self.set_accels_for_action("app.quit", ["<Ctrl>q"])
         self.set_accels_for_action("window.close", ["<Ctrl>w"])
+
+    # --- updates --------------------------------------------------------
+    def check_updates(self, manual: bool) -> None:
+        if self._checking:
+            return
+        self._checking = True
+
+        def work():
+            info = updater.check()
+            GLib.idle_add(self._show_update, info, manual)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_update(self, info, manual: bool) -> bool:
+        self._checking = False
+        win = self.get_active_window()
+        if win is not None:
+            win.update_card.show_info(info, manual)
+        return GLib.SOURCE_REMOVE
+
+    def restart(self) -> bool:
+        self.restart_requested = True
+        self.quit()
+        return GLib.SOURCE_REMOVE
+
+    def restart_command(self) -> list[str]:
+        launcher = os.environ.get("LINUX_TIME_TRACKER_LAUNCHER")
+        cmd = [launcher] if launcher and os.access(launcher, os.X_OK) else [sys.executable, "-m", "linux_time_tracker"]
+        if self.db_path:
+            cmd += ["--db", str(Path(self.db_path).resolve())]
+        return cmd + ["gui"]
 
     def do_activate(self):
         self.ensure_daemon()
@@ -1001,4 +1177,8 @@ def main(db_path: Optional[str] = None) -> int:
     GLib.set_prgname(APP_ID)  # becomes the window class, matching the .desktop file
     GLib.set_application_name("Time Tracker")
     app = TrackerApp(db_path)
-    return app.run([sys.argv[0]])
+    status = app.run([sys.argv[0]])
+    if app.restart_requested:
+        cmd = app.restart_command()
+        os.execv(cmd[0], cmd)
+    return status
