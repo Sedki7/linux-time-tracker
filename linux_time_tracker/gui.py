@@ -69,8 +69,9 @@ window.ltt.dark .blob { opacity: 0.8; }
 .blob.idle { background-image: radial-gradient(circle closest-side, alpha(#7c8cf8, 0.6), alpha(#7c8cf8, 0)); }
 
 /* ---- header ------------------------------------------------------ */
-headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 64px;
-                         padding: 18px 20px 6px 20px; }
+/* The space around the header is set in code (margins), which no theme can change. */
+headerbar.glass-header { background: none; box-shadow: none; border: none; min-height: 0;
+                         padding: 0; margin: 0; }
 .pill-group, .switcher {
   border-radius: 999px; padding: 5px;
   background-color: alpha(white, 0.55);
@@ -104,6 +105,7 @@ window.ltt.dark .pill-group button.seg-btn:active { background-color: alpha(whit
   outline: 2px solid alpha(#5b8def, 0.55); outline-offset: -2px;
 }
 .switcher button:focus:not(:checked) { background-color: transparent; box-shadow: none; }
+.switcher button, .pill-group button.seg-btn { background-image: none; }
 .switcher button:checked { background-color: white; box-shadow: 0 2px 8px alpha(#1b2340, 0.14); }
 window.ltt.dark .switcher button:checked { background-color: alpha(white, 0.16); box-shadow: none; }
 .page-title { font-size: 15px; font-weight: 800; }
@@ -650,7 +652,7 @@ class Window(Gtk.ApplicationWindow):
 
         # The header lives inside the content so the glow shows behind it too.
         self.set_titlebar(Gtk.Box(visible=False))
-        header = Gtk.HeaderBar()
+        header = Gtk.HeaderBar(margin_top=20, margin_bottom=8, margin_start=20, margin_end=20)
         header.add_css_class("glass-header")
 
         # Left: one pill holding earlier / Today / later.
@@ -1438,8 +1440,11 @@ class TrackerApp(Gtk.Application):
             provider.load_from_bytes(GLib.Bytes.new(data))
         else:
             provider.load_from_data(data)
+        # Above the user's own gtk.css (which tools like accent-color and theme apps
+        # write to ~/.config/gtk-4.0), so it can't squeeze the header against the
+        # window edge or recolor the Day / Week switch.
         Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
         paused = Gio.SimpleAction.new_stateful(
             "pause", None, GLib.Variant.new_boolean(self.store.get_meta("paused") == "1"))
