@@ -98,7 +98,8 @@ The gear button (Ctrl+,) opens **Settings**, and **Back** or Escape closes it:
 - **Appearance**: Light, Dark, or System to follow GNOME
 - **Daily limits**: every app you used in the last 30 days, with **Set limit** or **Change**
 - **Websites**: how to add the browser extension
-- **Updates**: the version you have, and **Check for updates**
+- **Updates**: the version you have and **Check for updates**. When a new version is ready, the
+  button turns into **Update now** and installs it from there
 
 `LINUX_TIME_TRACKER_THEME=dark` (or `light`) forces one mode, whatever the button says.
 
@@ -247,7 +248,8 @@ python3 -m linux_time_tracker --db /tmp/demo.db gui
 **From the app:** when a new version is on GitHub, a card at the top of the window says
 "A new version of Time Tracker is ready", with what changed. Click **Update now**: the app
 downloads it, reinstalls itself and restarts, keeping your history, limits and settings. It checks
-when it opens and every 6 hours; **Check for updates** in Settings checks right away.
+when it opens and every 6 hours. **Check for updates** in Settings checks right away, and turns
+into **Update now** when there's a new version, so you can install it from Settings too.
 
 **From the terminal**, in the folder you cloned:
 

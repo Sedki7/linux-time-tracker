@@ -214,7 +214,25 @@ progressbar.usage.over-bar progress { background-color: #e0484d; }
 popover.limit-popover > contents { border-radius: 20px; padding: 14px; }
 .popover-title { font-size: 15px; font-weight: 700; }
 spinbutton { border-radius: 12px; }
-button.soft { border-radius: 999px; padding: 4px 16px; }
+button.soft {
+  border-radius: 999px; padding: 4px 16px; background-image: none; box-shadow: 0 1px 2px alpha(#1b2340, 0.06);
+  background-color: alpha(white, 0.8); color: #1e2430; border: 1px solid alpha(#1e2430, 0.12);
+}
+button.soft:hover { background-color: white; }
+button.soft:active { background-color: alpha(#1e2430, 0.06); }
+window.ltt.dark button.soft { background-color: alpha(white, 0.08); color: #e9ecf2; border-color: alpha(white, 0.1); box-shadow: none; }
+window.ltt.dark button.soft:hover { background-color: alpha(white, 0.14); }
+button.soft.suggested-action, window.ltt.dark button.soft.suggested-action,
+button.pill-action.suggested-action, window.ltt.dark button.pill-action.suggested-action {
+  background-image: none;
+  background-color: #3b7cf0; color: white; border-color: transparent;
+}
+button.soft.suggested-action:hover, window.ltt.dark button.soft.suggested-action:hover,
+button.pill-action.suggested-action:hover { background-color: #2f6ad8; }
+button.soft:disabled { opacity: 0.55; }
+button.soft.flat { background-color: transparent; border-color: transparent; box-shadow: none; }
+window.ltt switch { background-image: none; }
+window.ltt switch:checked { background-color: #3b7cf0; }
 
 /* ---- websites ---------------------------------------------------- */
 .section-title { font-size: 14px; font-weight: 700; padding: 8px 12px 2px 12px; }
@@ -1166,7 +1184,8 @@ class SettingsPage(Gtk.ScrolledWindow):
         self.update_note = row.subtitle
         self.check_btn = Gtk.Button(label="Check for updates", valign=Gtk.Align.CENTER)
         self.check_btn.add_css_class("soft")
-        self.check_btn.connect("clicked", self._on_check)
+        self.check_btn.connect("clicked", self._on_update_button)
+        self.update_mode = "check"  # check -> install (a new version is ready) -> busy
         row.append(self.check_btn)
         updates.append(row)
         row = self._row("Source code", "github.com/Sedki7/linux-time-tracker")
@@ -1213,6 +1232,9 @@ class SettingsPage(Gtk.ScrolledWindow):
         self.mode_buttons.get(saved, self.mode_buttons[""]).set_active(True)
         self._loading = False
         self._fill_limits()
+        info = self.app.last_update
+        if info is not None and info.available and self.update_mode == "check":
+            self._offer_update(info)
 
     def _on_style(self, button, key: str) -> None:
         if not button.get_active() or getattr(self, "_loading", False):
@@ -1282,7 +1304,14 @@ class SettingsPage(Gtk.ScrolledWindow):
         popover.connect("closed", closed)
         popover.popup()
 
-    def _on_check(self, *_):
+    # --- updates --------------------------------------------------------
+    def _on_update_button(self, *_):
+        if self.update_mode == "install":
+            self._install_update()
+        elif self.update_mode == "check":
+            self._check()
+
+    def _check(self) -> None:
         self.check_btn.set_sensitive(False)
         self.update_note.set_label("Checking…")
         self.update_note.set_visible(True)
@@ -1290,13 +1319,49 @@ class SettingsPage(Gtk.ScrolledWindow):
         def done(info):
             self.check_btn.set_sensitive(True)
             if info.available:
-                n = info.behind
-                self.update_note.set_label(f"A new version is ready ({n} change{'s' if n != 1 else ''}). "
-                                           "Go back to install it from the card at the top.")
+                self._offer_update(info)
             else:
                 self.update_note.set_label(info.error or "You have the latest version.")
 
         self.app.check_updates(manual=False, callback=done)
+
+    def _offer_update(self, info) -> None:
+        n = info.behind
+        changes = info.changes[:2]
+        extra = f" and {n - len(changes)} more" if n > len(changes) else ""
+        what = ("What's new: " + "; ".join(changes) + extra) if changes else \
+            f"{n} change{'s' if n != 1 else ''} since your version."
+        self.update_note.set_label(f"A new version is ready. {what}")
+        self.update_note.set_visible(True)
+        self.check_btn.set_label("Update now")
+        self.check_btn.add_css_class("suggested-action")
+        self.check_btn.set_sensitive(True)
+        self.update_mode = "install"
+
+    def _install_update(self) -> None:
+        self.update_mode = "busy"
+        self.check_btn.set_sensitive(False)
+        self.check_btn.set_label("Updating…")
+        self.update_note.set_label("Downloading and installing. This takes a few seconds.")
+        self.window.update_card.set_visible(False)
+
+        def work():
+            ok, message = updater.apply()
+            GLib.idle_add(self._install_done, ok, message)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _install_done(self, ok: bool, message: str) -> bool:
+        if ok:
+            self.check_btn.set_label("Restarting…")
+            self.update_note.set_label("Updated. Restarting Time Tracker with the new version…")
+            GLib.timeout_add(1200, self.app.restart)
+        else:
+            self.update_note.set_label(f"The update didn't finish: {message}")
+            self.check_btn.set_label("Try again")
+            self.check_btn.set_sensitive(True)
+            self.update_mode = "install"
+        return GLib.SOURCE_REMOVE
 
 
 class UpdateCard(Gtk.Box):
@@ -1393,6 +1458,7 @@ class TrackerApp(Gtk.Application):
         self._spawned_at = 0.0
         self.restart_requested = False
         self._checking = False
+        self.last_update: Optional["updater.UpdateInfo"] = None
 
     # --- tracker process ----------------------------------------------
     def daemon_command(self) -> list[str]:
@@ -1487,6 +1553,7 @@ class TrackerApp(Gtk.Application):
 
     def _show_update(self, info, manual: bool, callback=None) -> bool:
         self._checking = False
+        self.last_update = info
         win = self.get_active_window()
         if win is not None:
             win.update_card.show_info(info, manual)

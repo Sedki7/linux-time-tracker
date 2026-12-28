@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "linux-time-tracker"
-version = "0.4.2"
+version = "0.4.3"
 description = "See how long you spend in each app on Linux (X11, GNOME Wayland, Sway, Hyprland)"
 readme = "README.md"
 requires-python = ">=3.10"
