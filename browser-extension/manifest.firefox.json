@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Linux Time Tracker",
+  "version": "0.2.1",
+  "description": "Tells the Linux Time Tracker app which website you're on, so it can show time per site. Only the site's name is shared, with that app on this computer.",
+  "permissions": [
+    "tabs",
+    "nativeMessaging",
+    "alarms"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "icons": {
+    "128": "icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "linux-time-tracker@sedki7.github.io",
+      "strict_min_version": "121.0"
+    }
+  }
+}

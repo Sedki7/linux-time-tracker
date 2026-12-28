@@ -1,22 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Linux Time Tracker",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Tells the Linux Time Tracker app which website you're on, so it can show time per site. Only the site's name is shared, with that app on this computer.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAukXX/zbOlnCsmbicBECgdq143Pd2TTTj2BjB7CuVIlokyVFTRGLt3kGZmGyx01xm0iS1QZxmpqG1X069rOQXHZDJXO4hdv/NkmOlg3b1VgMVESo9fmoKIlkiPzca47wJPLThZ/++r2wEtXcQUcii+ICrBdtYyDbXyKyJYV/hPB6pv/3CYcwnAvbDytw+UADMWCIsTnmv5mlQhpU5FBKfPI6U899qfbcJMwmIpOO7WBQlQ7jwyxbTYiYriFOatrkYJHtQI6uQnuc/Vuutax8INA/P2Cp3Z9JVybSAimbKdZRoUa7dpRlF1yY/gUwDwxWAKVmvEiVQ5cDnG2eKXjCccQIDAQAB",
-  "permissions": ["tabs", "nativeMessaging", "alarms"],
+  "permissions": [
+    "tabs",
+    "nativeMessaging",
+    "alarms"
+  ],
   "background": {
-    "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "service_worker": "background.js"
   },
   "icons": {
     "128": "icon-128.png"
   },
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "linux-time-tracker@sedki7.github.io",
-      "strict_min_version": "121.0"
-    }
-  },
-  "minimum_chrome_version": "121"
+  "minimum_chrome_version": "120"
 }

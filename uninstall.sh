@@ -12,6 +12,7 @@ rm -rf "$DATA_HOME/gnome-shell/extensions/$EXT_UUID" \
        "$DATA_HOME/linux-time-tracker/app" \
        "$DATA_HOME/linux-time-tracker/native-host" \
        "$DATA_HOME/linux-time-tracker/browser-extension" \
+       "$DATA_HOME/linux-time-tracker/browser-extension-firefox" \
        "$HOME/.local/bin/linux-time-tracker" \
        "$DATA_HOME/applications/io.github.sedki7.LinuxTimeTracker.desktop" \
        "$DATA_HOME/icons/hicolor/scalable/apps/io.github.sedki7.LinuxTimeTracker.svg" \

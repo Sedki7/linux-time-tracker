@@ -67,9 +67,15 @@ export PYTHONPATH="$PREFIX\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m linux_time_tracker native-host "\$@"
 SH
 chmod +x "$HOST"
+# Chrome and Firefox need different manifests, so each gets its own folder.
 EXT_COPY="$DATA_HOME/linux-time-tracker/browser-extension"
-rm -rf "$EXT_COPY"
-cp -r "$SRC/browser-extension" "$EXT_COPY"
+EXT_FIREFOX="$DATA_HOME/linux-time-tracker/browser-extension-firefox"
+rm -rf "$EXT_COPY" "$EXT_FIREFOX"
+mkdir -p "$EXT_COPY" "$EXT_FIREFOX"
+cp "$SRC/browser-extension/background.js" "$SRC/browser-extension/icon-128.png" "$EXT_COPY/"
+cp "$SRC/browser-extension/manifest.json" "$EXT_COPY/manifest.json"
+cp "$SRC/browser-extension/background.js" "$SRC/browser-extension/icon-128.png" "$EXT_FIREFOX/"
+cp "$SRC/browser-extension/manifest.firefox.json" "$EXT_FIREFOX/manifest.json"
 "$LAUNCHER" browser-setup --host "$HOST" || true
 
 mkdir -p "$DATA_HOME/applications" "$DATA_HOME/icons/hicolor/scalable/apps"
@@ -121,7 +127,8 @@ echo
 echo "For time per website, add the browser extension (one time, per browser):"
 echo "  Chrome, Brave, Edge, Chromium, Vivaldi: open the extensions page, turn on Developer mode,"
 echo "    click \"Load unpacked\" and pick $EXT_COPY"
-echo "  Firefox: see the README section \"Websites\"."
+echo "  Firefox: open about:debugging, This Firefox, Load Temporary Add-on, and pick"
+echo "    $EXT_FIREFOX/manifest.json (see the README section \"Websites\" to keep it)."
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Note: $BIN is not on your PATH; use $LAUNCHER";; esac
 if [ "${NEED_RELOGIN:-0}" = 1 ]; then
   echo

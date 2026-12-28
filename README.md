@@ -101,8 +101,9 @@ The app can't see inside a browser on its own, so a small extension tells it whi
 tab is on. It only shares the site's name (like `github.com`), never the full address or the page
 title, and only with the tracker on your computer. Private and incognito windows are never reported.
 
-`install.sh` copies the extension to `~/.local/share/linux-time-tracker/browser-extension` and
-registers the tracker with every browser that has a profile on your computer. If you install a
+`install.sh` copies the extension to `~/.local/share/linux-time-tracker/browser-extension` (for
+Chrome-based browsers) and `~/.local/share/linux-time-tracker/browser-extension-firefox` (for
+Firefox; the two need different manifests) and registers the tracker with every browser that has a profile on your computer. If you install a
 browser later, open it once and run `./install.sh` again. Then add the extension:
 
 **Chrome, Brave, Edge, Chromium, Vivaldi**
@@ -116,7 +117,7 @@ browser later, open it once and run `./install.sh` again. Then add the extension
 
 Firefox only keeps extensions signed by Mozilla after a restart. To try it now, open
 `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json`
-in that folder; it stays until you close Firefox. To keep it for good, either sign it for yourself
+in the `browser-extension-firefox` folder; it stays until you close Firefox. To keep it for good, either sign it for yourself
 on [addons.mozilla.org](https://addons.mozilla.org/developers/) as an unlisted add-on (free, and it
 isn't published), or use Firefox Developer Edition or Nightly with `xpinstall.signatures.required`
 set to `false` in `about:config`.

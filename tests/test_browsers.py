@@ -115,4 +115,19 @@ def test_extension_id_matches_manifest_key():
     digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()[:32]
     ext_id = "".join(chr(ord("a") + int(c, 16)) for c in digest)
     assert ext_id == browsers.CHROME_EXTENSION_ID
-    assert manifest["browser_specific_settings"]["gecko"]["id"] == browsers.FIREFOX_EXTENSION_ID
+
+
+def test_manifests_fit_each_browser():
+    from pathlib import Path
+
+    folder = Path(__file__).parent.parent / "browser-extension"
+    chrome = json.loads((folder / "manifest.json").read_text())
+    firefox = json.loads((folder / "manifest.firefox.json").read_text())
+    # Chrome refuses background.scripts in Manifest V3; Firefox needs it.
+    assert chrome["background"] == {"service_worker": "background.js"}
+    assert "browser_specific_settings" not in chrome
+    assert firefox["background"] == {"scripts": ["background.js"]}
+    assert "key" not in firefox
+    assert firefox["browser_specific_settings"]["gecko"]["id"] == browsers.FIREFOX_EXTENSION_ID
+    assert chrome["version"] == firefox["version"]
+    assert chrome["permissions"] == firefox["permissions"]
